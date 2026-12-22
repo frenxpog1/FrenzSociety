@@ -299,7 +299,7 @@ test('selecting a living resident follows immediately, keeps the map open and ex
   assert.equal(state.followId,state.people[0].id,'pointer jitter must not cancel tracking');
   canvas.listeners.pointermove({clientX:125,clientY:100,pointerId:1});
   assert.equal(state.followId,null,'deliberate panning takes camera control');
-  canvas.listeners.pointercancel();
+  canvas.listeners.pointercancel({pointerId:1});
   get('#peopleList').children[0].click();
   get('#stopFollowing').click();drawWorld(3100);
   assert.equal(state.followId,null);assert.equal(get('#followCard').hidden,true);
@@ -369,4 +369,29 @@ test('hour skips leave residents working and live robberies reserve a victim onl
     assert.equal(state.people[1].status,'Being approached');
     assert.equal(state.people[2].status,'Working');
   }finally{Math.random=original;}
+});
+
+
+test('pinch zoom cancels following and releasing fingers never selects a resident', async () => {
+  const { resetCamera } = await import('../src/world.js');
+  const canvas = get('#townMap').children[0];
+  resetCamera();
+  drawWorld(4000);
+  const initialZoom = Number.parseInt(get('#zoomLevel').textContent);
+  state.followId = state.people.find(p => p.alive).id;
+  const selected = state.selectedId;
+  canvas.listeners.pointerdown({ pointerId: 1, clientX: 300, clientY: 300 });
+  canvas.listeners.pointerdown({ pointerId: 2, clientX: 400, clientY: 300 });
+  canvas.listeners.pointermove({ pointerId: 2, clientX: 500, clientY: 300 });
+  drawWorld(4100);
+  assert.equal(state.followId, null);
+  assert.ok(Number.parseInt(get('#zoomLevel').textContent) > initialZoom);
+  canvas.listeners.pointerup({ pointerId: 1, clientX: 300, clientY: 300 });
+  canvas.listeners.pointerup({ pointerId: 2, clientX: 500, clientY: 300 });
+  assert.equal(state.selectedId, selected);
+  canvas.listeners.pointerdown({ pointerId: 1, clientX: 300, clientY: 300 });
+  canvas.listeners.pointerdown({ pointerId: 2, clientX: 400, clientY: 300 });
+  canvas.listeners.pointercancel({ pointerId: 1 });
+  canvas.listeners.pointerup({ pointerId: 2, clientX: 400, clientY: 300 });
+  resetCamera();
 });

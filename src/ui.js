@@ -10,6 +10,7 @@ import {
 export function openPanel(name) {
   const drawer = document.querySelector("#drawer");
   drawer.hidden = false;
+  document.querySelector(".map-options").open = false;
   document
     .querySelectorAll("[data-content]")
     .forEach((el) => (el.hidden = el.dataset.content !== name));
@@ -78,7 +79,10 @@ export function initUI(state) {
     .querySelector("#townPulse")
     .addEventListener("click", () => openPanel("journal"));
   document.addEventListener("keydown", (e) => {
-    if (e.key === 'Escape') { cancelConstruction(); close(); stopFollowing(); }
+    if (e.key === 'Escape') {
+      document.querySelector(".map-options").open = false;
+      cancelConstruction(); close(); stopFollowing();
+    }
     if (e.target.closest("input,select,textarea,button")) return;
     if (
       e.code === "Space" &&

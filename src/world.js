@@ -240,16 +240,49 @@ export function mountWorld(container, currentState, onSelect, handlers = {}) {
     },
     { passive: false },
   );
+  const pointers = new Map();
+  let pinching = false;
+  // Keep the same world point beneath the gesture as fingers spread or move.
+  const pinchGeometry = () => {
+    const [a, b] = [...pointers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+  };
   canvas.addEventListener("pointerdown", (e) => {
     if (
       !document.querySelector("#eventModal").hidden ||
       !document.querySelector("#friendModal").hidden
     )
       return;
-    drag = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY };
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size > 1) {
+      pinching = true;
+      drag = null;
+      focusedBuilding = null;
+      stopFollowing();
+    } else {
+      drag = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY };
+    }
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener("pointermove", (e) => {
+    const previous = pointers.size === 2 ? pinchGeometry() : null;
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinching) {
+      if (!previous || pointers.size !== 2) return;
+      const next = pinchGeometry();
+      const bounds = canvas.getBoundingClientRect();
+      const oldZoom = camera.zoom;
+      camera.zoom = clamp(oldZoom * next.distance / previous.distance, .7, 8);
+      const ratio = camera.zoom / oldZoom;
+      camera.x = next.x - bounds.left - width / 2 -
+        (previous.x - bounds.left - width / 2 - camera.x) * ratio;
+      camera.y = next.y - bounds.top - height / 2 -
+        (previous.y - bounds.top - height / 2 - camera.y) * ratio;
+      scale = Math.min(width / W, height / H) * camera.zoom;
+      constrain();
+      return;
+    }
     if (drag) {
       if (!drag.panning && Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<7) return;
       if (!drag.panning) {
@@ -273,6 +306,12 @@ export function mountWorld(container, currentState, onSelect, handlers = {}) {
     }
   });
   canvas.addEventListener("pointerup", (e) => {
+    pointers.delete(e.pointerId);
+    if (pinching) {
+      pinching = pointers.size > 0;
+      drag = null;
+      return;
+    }
     if (
       drag && !drag.panning &&
       Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 7
@@ -299,7 +338,9 @@ export function mountWorld(container, currentState, onSelect, handlers = {}) {
     }
     drag = null;
   });
-  canvas.addEventListener("pointercancel", () => {
+  canvas.addEventListener("pointercancel", (e) => {
+    pointers.delete(e.pointerId);
+    pinching = pointers.size > 0;
     drag = null;
   });
   canvas.addEventListener("keydown", (e) => {
