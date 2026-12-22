@@ -34,7 +34,9 @@ Known limits: no crowd collision solver or complete per-furniture physics; rando
 
 ## Resident activity and scalable customization direction
 
-Latest owner feedback: residents were too tall, static scenery alone is insufficient, and equipment/actions should be visible (night police flashlight patrols, social gestures, running, future bicycle/car journeys). Preserve the map direction while deepening inhabitants and player customization.
+The route planner in `src/transit.js` connects pedestrian access and exit paths with vehicle lanes. At most three residents can plan car journeys concurrently. The bus checks a passenger's boarding stop, capacity and destination. Movement advances the driver's position before updating riders. A driver finishes carrying passengers after the last scheduled pickup. Restoring an older town without a driver can recruit a job seeker or reassign a worker from a staffed role. The change appears in Highlights.
+
+`src/moments.js` stores the latest 60 highlights with read status. `src/dialogue.js` advances the active exchange on simulation time. The Watch button follows a live participant. Read opens saved details after the moment ends. The popup queue is temporary. Unread entries and the pause preference survive reloads. Hour and day skips abstract the journey and can resolve multiple events together.
 
 Implemented foundation: compact resident geometry; a shared behavior module for on-duty patrol eligibility, patrol waypoints, walk/run modes and clipped light cones; physical sidewalk patrol routes; home finish definitions and validated optional per-home saved style. Changing finishes recolors walls, floors, sofa and bedding. This is a finish selector, not free furniture placement. Night beams approximate building walls using ray tests; they do not model furniture shadows, light bouncing or a visibility/security gameplay system.
 
@@ -42,10 +44,10 @@ Implemented foundation: compact resident geometry; a shared behavior module for 
 
 - **Furniture:** store catalog type, local room position and rotation on the building; one definition must own rendered footprint, collision footprint, seat/work interaction anchor and clearance. Placement previews and simulation targets must use the same definition. Validate a route from the entrance to required stations before committing a layout. Keep default legacy rooms when custom furniture data is absent. Do not let a cosmetic editor strand residents.
 - **Home upgrades:** define explicit room/footprint stages, check the new footprint against streets/neighbors before spending money, and apply room, capacity and station changes as one transaction. Existing autonomous capacity increments do not currently expand the house or its fixed furniture. A full upgrade UI is not yet implemented.
-- **Bicycles:** model a journey with walking to a parked bike, mounting, a supported path, dismounting and final walking. Rendering must follow actual movement state, not a bike sprite over a pedestrian route. Preserve road crossing rules and coordinate arrival with service/work tasks.
-- **Cars:** require a road-lane graph, parking spaces, turn/junction rules, occupancy and a walking segment on either end. Existing decorative parked cars are not resident-owned vehicles. Do not label scenic traffic as resident transport.
+- **Bicycles and cars** currently appear for the riding segment. Future work includes vehicle ownership, parked positions and reserving a space before leaving.
+- **Traffic** needs right-of-way at junctions and separation between vehicles. Keep the same road geometry for cars, bikes, bus stops and pedestrian crossings.
 - **Map expansion:** current saves use percentages of a fixed 2300 × 1600 map. Changing WORLD dimensions would stretch all positions. First introduce stable world-unit coordinates and a versioned old-save migration, then chunked scenery/navigation invalidation and buildable district boundaries. Make renderer, movement, placement and save validation consume the same world specification.
-- **Performance:** keep static scenery cached; animate only activity layers; avoid entire-map invalidation for one edited room. Benchmark dense crowds before adding transport or larger districts.
+- **Performance:** keep static scenery cached; animate only activity layers; avoid entire-map invalidation for one edited room. Benchmark dense crowds before increasing the traffic limit or adding larger districts.
 
 Additional research consulted:
 - Factorio shared animation/model/material pipeline: https://www.factorio.com/blog/post/fff-218

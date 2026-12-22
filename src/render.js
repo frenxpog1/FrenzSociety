@@ -1,3 +1,5 @@
+import { reactionFor } from './moments.js';
+import { feelings, speakerFor } from './dialogue.js';
 import { drawPortrait } from "./characters.js";
 import { followResident, locateResident } from './world.js';
 import { personTargets } from './spaces.js';
@@ -23,8 +25,12 @@ export function renderStats(state, els) {
     ? Math.round(alive.reduce((total, person) => total + person.happiness, 0) / alive.length)
     : 0;
   const couples = Object.values(state.relationships).filter((relation) => relation.couple).length;
-  const hud = document.querySelector("#hudStats");
-  if (hud) hud.textContent = `${alive.length} residents · ${averageHappiness}% happy`;
+  const night = state.hour >= 19 || state.hour < 6;
+  document.querySelector('#sunIcon').style.display = night ? 'none' : '';
+  document.querySelector('#moonIcon').style.display = night ? 'block' : 'none';
+  document.querySelector('#hudResidents').textContent = alive.length;
+  document.querySelector('#hudMood').textContent = averageHappiness + '%';
+  document.querySelector('#hudTreasury').textContent = '$' + Math.floor(state.townTreasury).toLocaleString("en-US");
   els.dayLabel.textContent = `Day ${state.day}`;
   els.timeLabel.textContent = formatHour(state.hour);
   els.aliveStat.textContent = alive.length;
@@ -81,7 +87,7 @@ export function renderPeopleList(state, els, selectPersonFn) {
       }).join("")}</div>` : ""}
       ${person.sick || person.jailHoursRemaining > 0 ? `<div class="resident-alert">${person.sick ? "Sick" : ""}${person.sick && person.jailHoursRemaining > 0 ? " · " : ""}${person.jailHoursRemaining > 0 ? "In jail" : ""}</div>` : ""}
     `;
-    drawPortrait(card.querySelector(".resident-avatar"), person);
+    drawPortrait(card.querySelector(".resident-avatar"), person,reactionFor(state,person.id)?.mood || speakerFor(state,person.id)?.mood);
     card.addEventListener("click", () => selectPersonFn(person.id));
     els.peopleList.appendChild(card);
   }
@@ -110,11 +116,13 @@ export function renderDetails(state, els, openFriendModalFn) {
     }
   }
   
+  const mood = reactionFor(state,person.id)?.mood || speakerFor(state,person.id)?.mood;
   els.personDetails.className = "person-details";
   els.personDetails.innerHTML = `
     <div class="profile-identity"><canvas class="profile-portrait" aria-hidden="true"></canvas><div><span class="profile-kicker">WILLOW CREEK RESIDENT</span><div class="detail-name">${person.name}</div><p>${person.isChild ? "Child" : person.job?.title ?? "Resident"}</p></div></div>
     ${person.alive?'<div class="profile-actions"><button id="followResident">Follow resident</button><button id="locateResident">Find on map</button></div>':''}
     <div class="detail-line"><span>Status</span><strong id="liveActivity">${residentActivity(state,person)}</strong></div>
+    <div class="detail-line" id="liveMoodRow" ${mood?'':'hidden'}><span>Feeling</span><strong id="liveMood">${feelings[mood] || ''}</strong></div>
     <div class="detail-line"><span>Age</span><strong>${ageYears} ${person.isChild ? '(Child)' : ''}</strong></div>
     ${parentInfo}
     <div class="detail-line"><span>Home</span><strong>${home?.name ?? "None"}</strong></div>
@@ -142,7 +150,7 @@ export function renderDetails(state, els, openFriendModalFn) {
     ${!person.isChild ? `<button id="openFriendModal" class="wide-button" type="button">View Friends (${summary.friendCount})</button>` : ''}
   `;
 
-  drawPortrait(els.personDetails.querySelector(".profile-portrait"), person);
+  drawPortrait(els.personDetails.querySelector(".profile-portrait"), person, mood);
   document.querySelector('#followResident')?.addEventListener('click',()=>{followResident(person.id);document.querySelector('#closeDrawer').click();});
   document.querySelector('#locateResident')?.addEventListener('click',()=>{locateResident(person.id);document.querySelector('#closeDrawer').click();});
   if (!person.isChild) {

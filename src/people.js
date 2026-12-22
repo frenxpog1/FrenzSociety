@@ -26,7 +26,9 @@ export function assignJobs(people) {
     }
     
     let jobTitle;
-    if (index === 0 || index === 1) jobTitle = "Police Officer (Day)";
+    if (index === 8) jobTitle = "Bus Driver";
+    else if (index === 14) jobTitle = "Analyst I";
+    else if (index === 0 || index === 1) jobTitle = "Police Officer (Day)";
     else if (index === 2 || index === 3) jobTitle = "Police Officer (Night)";
     else jobTitle = entryLevelJobs[(index - 4) % entryLevelJobs.length];
 
@@ -48,10 +50,14 @@ export function createPeople(count) {
   const numGamblingAddicts = Math.floor(count * gameConfig.gamblingAddictChance);
   const numCareerCriminals = Math.floor(count / gameConfig.careerCriminalRatio);
   
+  // The first four positions are police shifts. Give the other roles a chance
+  // to meet in the street rather than assigning the sole offender to patrol.
+  const civilians = Array.from({ length: count }, (_, i) => i)
+    .filter(i => i >= 4 && i !== 8 && (i - 4) % entryLevelJobs.length !== 4);
   const people = Array.from({ length: count }, (_, index) => {
     const age = 18 + Math.floor(Math.random() * 42);
-    const isGamblingAddict = index < numGamblingAddicts;
-    const isCareerCriminal = index >= numGamblingAddicts && index < (numGamblingAddicts + numCareerCriminals);
+    const isGamblingAddict = civilians.slice(0, numGamblingAddicts).includes(index);
+    const isCareerCriminal = civilians.slice(numGamblingAddicts, numGamblingAddicts + numCareerCriminals).includes(index);
     
     return {
       id: `person-${index + 1}`,

@@ -1,3 +1,9 @@
+import { initStories } from './stories.js';
+import { advanceDialogue, LINE_SECONDS } from './dialogue.js';
+import { recordMoment, reactionFor } from './moments.js';
+import { staffRoute } from './neighborhood.js';
+import { initialBusMotion } from './transit.js';
+import { personTargets } from './spaces.js';
 import { recruitForOffices } from './employment.js';
 import { encounterFor, stageRobbery, skipCrimeScenes } from './crime.js';
 import { renderCommunityGoals } from "./goals.js";
@@ -26,7 +32,7 @@ const initialBuildings = structuredClone(buildings);
 const initialJobs = structuredClone(jobs);
 let resumeTimer = null;
 let resumeAfterEvents = false;
-let els;
+let els, stories;
 let storage;
 try { storage=globalThis.localStorage; } catch {}
 function notify(message){state.notice={text:message,until:performance.now()+5000};}
@@ -48,7 +54,10 @@ function restoreTown(snapshot,message){
   clearTimeout(resumeTimer);resumeTimer=null;els.eventModal.hidden=true;els.friendModal.hidden=true;els.closeEventModal.disabled=false;
   document.querySelector('#newTownConfirm').hidden=true;
   cancelConstruction();state.inspectedBuildingId=null;
-  applySnapshot(snapshot,state,buildings,jobs);syncControls();scheduleTick();scheduleSocialTick();render();resetCamera();notify(message);
+  applySnapshot(snapshot,state,buildings,jobs);
+  staffRoute(state,jobs);
+  stories.reset();
+  syncControls();render();resetCamera();notify(message);
 }
 
 
@@ -60,19 +69,23 @@ function addLog(message) {
 }
 
 // Conversation management
-function addConversation(personA, personB, lines) {
+function addConversation(personA, personB, place, conversation, argued, skipped) {
+  const { lines, topic } = conversation;
   const stamp = `Day ${state.day}, ${formatHour(state.hour)}`;
-  const now = performance.now();
-  const expiresAt = now + 9500;
-  state.nextConversationAt = now + Math.max(6500, 11000 / Math.sqrt(state.speed));
-  state.conversations.unshift({
-    stamp,
-    people: `${personA.name} and ${personB.name}`,
+  const people = `${personA.name} and ${personB.name}`;
+  state.conversations.unshift({stamp, people, lines});
+  state.conversations.length = Math.min(30, state.conversations.length);
+  const entry = recordMoment(state, {
+    kind: 'chat', personId: personA.id, otherId: personB.id, placeId: place.id,
+    title: people + (argued ? ' argued' : ' chatted'),
+    detail: place.name + ' · ' + (argued ? 'An argument' : topic[0].toUpperCase() + topic.slice(1)),
+    mood: argued ? 'angry' : ({robbery:'scared',money:'nervous',romance:'excited',grief:'sad',health:'sad',mood:'sad'})[topic] || 'happy',
     lines,
   });
-  state.speech[personA.id] = { text: lines.at(-2).text, expiresAt };
-  state.speech[personB.id] = { text: lines.at(-1).text, expiresAt };
-  state.conversations = state.conversations.slice(0, 30);
+  if (!skipped) {
+    state.activeChat = {...entry, startedAt:state.activitySeconds};
+    state.nextConversationAt = state.activitySeconds + lines.length * LINE_SECONDS + 4;
+  }
 }
 
 function rememberTopic(personId, topic) {
@@ -84,11 +97,6 @@ function makeConversation(personA, personB, place, relation, argued = false) {
   const topic = argued ? "argument" : chooseConversationTopic(personA, personB, place, relation, state.recentTopics);
   const lines = conversationLinesForTopic(topic, personA, personB, place, relation);
   return { topic, lines };
-}
-
-function visibleSpeechCount() {
-  const now = performance.now();
-  return Object.values(state.speech).filter((speech) => speech.expiresAt > now).length;
 }
 
 // Simulation control
@@ -110,20 +118,45 @@ function resetSimulation(options = {}) {
   els.toggleRun.textContent = "Pause";
   state.followId=null;
   state.recentEvents=[];
+  state.moments = [];
+  state.reactions = {};
+  state.activeChat = null;
+  state.rideHighlights = {};
+  state.nextStreetEvent = 0;
+  stories.reset();
   state.hour = 9;
   state.activitySeconds = 0;
+  state.hourProgress = state.socialProgress = 0;
   state.day = 1;
   state.deathAge = Number(els.deathAge.value);
   state.populationSize = Number(els.populationSize.value);
   state.people = createPeople(clamp(state.populationSize || 15, 10, 30));
-  state.people = state.people.map(p => isWorkHour(p,state.hour) ? {...p, status:p.job.title.includes('Police')?'At Police Station':'Working',locationId:p.job.building} : p);
+  const origins = personTargets(state,buildings);
   state.relationships = {};
   state.motion = {};
+  // Begin at the morning commute. Early shifts are already on duty, and
+  // neighbors waiting for the café to open meet by the fountain.
+  for (const p of state.people) {
+    if (p.job?.title === 'Bus Driver') {
+      Object.assign(p,{status:'Driving the town bus',locationId:'town-square'});
+      state.motion[p.id] = initialBusMotion();
+    } else if (isWorkHour(p,state.hour)) {
+      if (p.job.title.includes('Police')) {
+        Object.assign(p, p.id === 'person-1' ? {status:'On Patrol',locationId:'town-square'} :
+          {status:'At Police Station',locationId:p.job.building});
+      } else {
+        const start = origins[p.id];
+        state.motion[p.id] = {...start, finalX:start.x, finalY:start.y, route:[], locationId:p.locationId};
+        Object.assign(p,{status:'Working',locationId:p.job.building});
+      }
+    } else if (p.job?.building === 'restaurant') {
+      Object.assign(p,{status:'Socializing',locationId:'town-square'});
+    } else if (p.job?.starts > p.job?.ends) p.status = 'Sleeping';
+  }
   state.crimeEncounters = [];
   state.pendingCrimeDeaths = [];
-  state.speech = {};
   state.recentTopics = {};
-  state.nextConversationAt = performance.now() + 2500;
+  state.nextConversationAt = 2;
   state.selectedId = state.people[0]?.id ?? null;
   state.eventLog = [];
   state.conversations = [];
@@ -137,7 +170,13 @@ function resetSimulation(options = {}) {
 
 function advanceHour(skipRender = false, skipRequested = false) {
   const skipTravel=skipRequested||skipRender||!state.running;
-  if (skipTravel) for (const event of skipCrimeScenes(state)) triggerEvent(event.title,event.message);
+  if (skipTravel) {
+    state.hourProgress = state.socialProgress = 0;
+    state.activeChat = null;
+    state.reactions = {};
+    state.nextConversationAt = state.activitySeconds + 2;
+    for (const event of skipCrimeScenes(state)) triggerEvent(event.title,event.message,event);
+  }
   const oldAlive = [...new Set([...state.people.filter(p => p.alive).map(p => p.id), ...(state.pendingCrimeDeaths || [])])];
   state.pendingCrimeDeaths = [];
   state.hour += 1;
@@ -225,7 +264,7 @@ function advanceHour(skipRender = false, skipRequested = false) {
       }
     } else if (cops.length < requiredCops) {
       // Need more cops, find an unemployed adult or random worker
-      const candidates = aliveAdults.filter(p => !encounterFor(state,p.id) && (!p.job || !p.job.title.includes("Police")));
+      const candidates = aliveAdults.filter(p => !encounterFor(state,p.id) && (!p.job || (!p.job.title.includes("Police") && p.job.title !== "Bus Driver")));
       if (candidates.length > 0) {
         const unemployed = candidates.filter(p => !p.job);
         const toHire = unemployed.length > 0 ? unemployed[Math.floor(Math.random() * unemployed.length)] : candidates[Math.floor(Math.random() * candidates.length)];
@@ -241,6 +280,7 @@ function advanceHour(skipRender = false, skipRequested = false) {
       }
     }
     
+    staffRoute(state, jobs);
     for (const {person,building} of recruitForOffices(state,buildings,jobs)) addLog(`${person.name} found work at ${building.name}.`);
 
     // Help unemployed people find jobs
@@ -289,6 +329,8 @@ function advanceHour(skipRender = false, skipRequested = false) {
       if (victims.length > 0) {
         const victim = victims[Math.floor(Math.random() * victims.length)];
         victim.alive = false;
+        delete victim.mealOrder;
+        delete victim.casinoVisit;
         victim.status = "Murdered by serial killer";
         victim.deathDay = state.day;
         serialKiller.lastKillDay = state.day;
@@ -316,7 +358,7 @@ function advanceHour(skipRender = false, skipRequested = false) {
         const occupants = state.people.filter(p => p.alive && p.homeId === house.id).length;
         if (occupants < house.capacity) {
           person.homeId = house.id;
-          person.locationId = house.id;
+          if (!person.mealOrder && !person.casinoVisit && !person.jailHoursRemaining && !isWorkHour(person,state.hour)) person.locationId = house.id;
           addLog(`🏠 ${person.name} moved into ${house.name} (${occupants + 1}/${house.capacity} people)`);
           break;
         }
@@ -368,6 +410,7 @@ function advanceHour(skipRender = false, skipRequested = false) {
   let jackpotEvent = null;
   const tryRobbery = skipTravel ? undefined : (robber, victim) => {
     if (!stageRobbery(state, robber, victim, buildings)) return false;
+    state.nextStreetEvent = state.day * 24 + state.hour + 4;
     addLog(`${robber.name} is approaching ${victim.name} for a robbery.`);
     return true;
   };
@@ -375,7 +418,7 @@ function advanceHour(skipRender = false, skipRequested = false) {
   for (let i = 0; i < state.people.length; i++) {
     const person = state.people[i];
     if (encounterFor(state, person.id)) continue;
-    const updated = updatePerson(person, state, addLog, { tryRobbery });
+    const updated = updatePerson(person, state, addLog, { tryRobbery, skipTravel });
     if (updated.modalEvent) {
       jackpotEvent = updated.modalEvent;
       delete updated.modalEvent;
@@ -404,7 +447,7 @@ function advanceHour(skipRender = false, skipRequested = false) {
         
         // Find friends
         const friendIds = state.people.filter(p => {
-          if (!p.alive || p.id === deadId) return false;
+          if (!p.alive || p.mealOrder || p.casinoVisit || p.jailHoursRemaining || p.status === "Driving the town bus" || p.id === deadId) return false;
           const rel = state.relationships[`${deadId}|${p.id}`] || state.relationships[`${p.id}|${deadId}`];
           return rel && rel.friendship >= gameConfig.friendThreshold;
         }).map(p => p.id);
@@ -416,7 +459,7 @@ function advanceHour(skipRender = false, skipRequested = false) {
             }
             return p;
           });
-          triggerEvent("Town Mourns", `🪦 ${deadPerson.name} has passed away (${deadPerson.status}). Their friends have gathered at the Graveyard to mourn.`);
+          triggerEvent("Town Mourns", `🪦 ${deadPerson.name} has passed away (${deadPerson.status}). Their friends have gathered at the Graveyard to mourn.`, {personId:friendIds[0],placeId:graveyard.id,mood:"sad",line:"I’ll miss you, "+deadPerson.name+"."});
           funeralHappened = true;
         } else {
           triggerEvent("Death", `☠️ ${deadPerson.name} has passed away alone (${deadPerson.status}).`);
@@ -437,12 +480,15 @@ function advanceHour(skipRender = false, skipRequested = false) {
     // Explicit time skips include the service clock and abstract the skipped travel.
     advanceActivities(state, 6, new Set(state.people.filter(p=>p.alive).map(p=>p.id)), true);
     state.motion={};
+    const driver = state.people.find(p=>p.alive && p.status==='Driving the town bus');
+    if (driver) state.motion[driver.id]=initialBusMotion();
   }
+  advanceDialogue(state);
   const interactionEvent = processInteractions(skipRender);
   const hasEvent = interactionEvent || funeralHappened || !!jackpotEvent;
   
   if (jackpotEvent && !funeralHappened && !interactionEvent) {
-    triggerEvent(jackpotEvent.title, jackpotEvent.message);
+    triggerEvent(jackpotEvent.title, jackpotEvent.message, jackpotEvent);
   }
   
   if (!skipRender) render();
@@ -458,11 +504,15 @@ function advanceDay() {
   render();
 }
 
-function triggerEvent(title, message) {
+function triggerEvent(title, message, info = {}) {
+  // Crime and casino code already captured the exact scene and participants.
+  if (info.kind !== 'casino' && info.kind !== 'crime') {
+    recordMoment(state, { kind:'life', title, detail:message, ...info });
+  }
   const stamp=`Day ${state.day}, ${formatHour(state.hour)}`;
   state.recentEvents=[{title,message,stamp},...(state.recentEvents||[])].slice(0,12);
   addLog(`${title}: ${message}`);
-  if(!state.pauseForEvents){notify(title);return;}
+  if(!state.pauseForEvents)return;
 
   if (els.eventModal.hidden) resumeAfterEvents = state.running;
   // Add to queue instead of showing immediately
@@ -571,7 +621,7 @@ function checkPregnancies() {
         });
         
         addLog(`👶 ${personA.name} and ${personB.name} had a baby named ${child.name}! They received $${babyBonus} baby bonus each!`);
-        triggerEvent("👶 New Baby!", `${personA.name} and ${personB.name} just had a baby named ${child.name}! The town gave them $${babyBonus * 2} total to celebrate! ${existingChildren > 0 ? `They now have ${existingChildren + 1} children!` : ''}`);
+        triggerEvent("👶 New Baby!", `${personA.name} and ${personB.name} just had a baby named ${child.name}! The town gave them $${babyBonus * 2} total to celebrate! ${existingChildren > 0 ? `They now have ${existingChildren + 1} children!` : ''}`, {personId:personA.id,otherId:personB.id,placeId:personA.homeId,mood:'excited',line:'Meet '+child.name+'!'});
       }
   });
 }
@@ -605,7 +655,7 @@ function removeDead() {
     // Clean up motion and speech data
     toRemove.forEach(id => {
       delete state.motion[id];
-      delete state.speech[id];
+      delete state.reactions[id];
       delete state.recentTopics[id];
     });
     
@@ -639,6 +689,7 @@ function checkPromotions() {
         person.daysWorked = 0; // Reset days worked for next promotion
         const raise = newJob.wage - oldWage;
         addLog(`🎉 ${person.name} got promoted from ${currentJob.name} to ${newJob.name}! Salary increased by $${raise}/hour!`);
+        recordMoment(state,{kind:'life',personId:person.id,title:person.name+' was promoted',detail:newJob.name+' · $'+newJob.wage+' per hour',mood:'excited',line:'I got the job!'});
         person.happiness = clamp(person.happiness + 20, 0, 100);
         person.money += 50; // Promotion bonus
       }
@@ -647,8 +698,7 @@ function checkPromotions() {
 }
 
 function processInteractions(force = false) {
-  const now = performance.now();
-  if (!force && (now < state.nextConversationAt || visibleSpeechCount() >= 2)) return;
+  if (!force && (state.activitySeconds < state.nextConversationAt || state.activeChat)) return;
 
   const socialPlaces = buildings.map((building) => building.id);
   const canTalk = state.people.filter(
@@ -656,7 +706,8 @@ function processInteractions(force = false) {
       person.alive &&
       !person.jailHoursRemaining &&
       !encounterFor(state, person.id) &&
-      person.status !== 'On Patrol' &&
+      !['On Patrol','Driving the town bus','At Police Station','Getting Married'].includes(person.status) &&
+      !person.casinoVisit && (force || !reactionFor(state,person.id)) &&
       (force || hasArrived(state,person)) &&
       !person.mealOrder &&
       !/work/i.test(person.status) &&
@@ -680,17 +731,23 @@ function processInteractions(force = false) {
 
   if (occupiedPlaces.length === 0) return;
 
-  const orderedPlaces = occupiedPlaces.sort(() => Math.random() - 0.5);
+  const priority = entry => entry.group.some(p=>p.id===state.followId) ? 2 : entry.placeId==='town-square' ? 1 : 0;
+  const orderedPlaces = occupiedPlaces.sort((a,b) => priority(b) - priority(a));
 
   for (const { placeId, group } of orderedPlaces) {
     const place = getBuilding(placeId);
     if (!place) continue;
     
     const talkChance = place.type === "home" ? 0.35 : place.type === "office" ? 0.4 : 0.7;
-    if (Math.random() > talkChance) continue;
+    if (state.conversations.length && Math.random() > talkChance) continue;
 
-    const first = randomItem(group);
-    const second = randomItem(group.filter((person) => person.id !== first.id));
+    const first = group.find(p => p.id===state.followId) || randomItem(group);
+    const others = group.filter(person => person.id !== first.id);
+    const proximity = p => {
+      const a = state.motion[p.id], b = state.motion[first.id];
+      return a && b ? Math.hypot((a.x-b.x)*23,(a.y-b.y)*16) : Infinity;
+    };
+    const second = force ? randomItem(others) : others.sort((a,b)=>proximity(a)-proximity(b))[0];
     if (!second) return;
 
     const willArgue = shouldArgue(first, second, place, state.relationships);
@@ -698,7 +755,8 @@ function processInteractions(force = false) {
     state.people = updatedPeople;
     
     if (event) {
-      triggerEvent(event.title, event.message);
+      triggerEvent(event.title, event.message, {personId:first.id,otherId:second.id,
+        placeId: getPerson(state.people,first.id)?.locationId, mood:'excited',line:'We’re getting married!'});
       return true; // Indicate that an event happened to stop skips
     }
     
@@ -709,7 +767,6 @@ function processInteractions(force = false) {
       const recovered = person.sick && person.happiness + 12 >= 50 && Math.random() < 0.25;
       return {
         ...person,
-        status: willArgue ? "Arguing" : "Talking",
         talkedToday: person.talkedToday + 1,
         energy: clamp(person.energy - 1, 0, 100),
         happiness: clamp(person.happiness + (willArgue ? -10 : 20), 0, 100), // Increased from 12 to 20 - conversations give BIG happiness boost!
@@ -723,8 +780,8 @@ function processInteractions(force = false) {
 
     rememberTopic(first.id, conversation.topic);
     rememberTopic(second.id, conversation.topic);
-    addConversation(first, second, conversation.lines);
-    addLog(`${first.name} talked with ${second.name} at ${place.name}.`);
+    addConversation(first, second, place, conversation, willArgue, force);
+    addLog(`${first.name} ${willArgue ? "argued" : "talked"} with ${second.name} at ${place.name}.`);
     break;
   }
 }
@@ -737,7 +794,7 @@ function render() {
     cafe: () => { document.querySelector('#closeDrawer').click(); focusBuilding('restaurant'); },
     square: () => { document.querySelector('#closeDrawer').click(); focusBuilding('town-square'); },
   });
-  renderMap(state, els, selectPerson, { inspect: inspectBuilding, build: confirmConstruction, refreshInspector: () => renderBuildingInspector(state, selectPerson) });
+  renderMap(state, els, selectPerson, { inspect: inspectBuilding, build: confirmConstruction, refreshStories: stories.update, refreshInspector: () => renderBuildingInspector(state, selectPerson) });
   renderBuildingDirectory();
   renderBuildingInspector(state, selectPerson);
   renderPeopleList(state, els, selectPerson);
@@ -759,8 +816,8 @@ function confirmConstruction() {
   const added = addBuilding(mode.type, mode);
   if (!added) return;
   cancelConstruction();
-  focusBuilding(added.id);
   inspectBuilding(added.id);
+  focusBuilding(added.id);
   persistTown();
 }
 
@@ -813,31 +870,22 @@ function closeFriendModal() {
   els.friendModal.hidden = true;
 }
 
-// Scheduling
-function scheduleTick() {
-  if (state.tickTimer) {
-    window.clearInterval(state.tickTimer);
+// Decisions use the same bounded elapsed time as movement. No independent
+// wall-clock interval can send residents to a new shift in a background tab.
+export function stepTownTime(milliseconds) {
+  if (!state.running || document.visibilityState === 'hidden') return;
+  state.hourProgress += milliseconds * state.speed;
+  state.socialProgress += milliseconds * Math.sqrt(state.speed);
+  if (state.hourProgress >= 28000) {
+    state.hourProgress %= 28000;
+    state.socialProgress = 0;
+    advanceHour();
+  } else if (state.socialProgress >= 4000) {
+    state.socialProgress %= 4000;
+    const prior = state.moments[0];
+    processInteractions();
+    if (prior !== state.moments[0]) render();
   }
-  const minute = 15_000;
-  const delay = minute / state.speed;
-  state.tickTimer = window.setInterval(() => {
-    if (state.running) {
-      advanceHour();
-    }
-  }, delay);
-}
-
-function scheduleSocialTick() {
-  if (state.socialTimer) {
-    window.clearInterval(state.socialTimer);
-  }
-  const delay = Math.max(1200, 8000 / state.speed);
-  state.socialTimer = window.setInterval(() => {
-    if (state.running) {
-      processInteractions();
-      render();
-    }
-  }, delay);
 }
 
 function addBuilding(type, chosenPosition) {
@@ -868,7 +916,7 @@ export function buyHouse(person) {
     if (house) {
       person.money -= 200;
       person.homeId = house.id;
-      person.locationId = house.id;
+      if (!person.mealOrder && !person.casinoVisit && !person.jailHoursRemaining && !isWorkHour(person,state.hour)) person.locationId = house.id;
       addLog(`${person.name} paid $200 to build and move into their own home!`);
     }
   }
@@ -879,6 +927,7 @@ function init() {
   // Initialize DOM elements
   els = initializeElements();
   initUI(state);
+  stories = initStories(state, selectPerson, notify);
   
   // Event listeners
   document.querySelector('#inspectFollowed').addEventListener('click',()=>{
@@ -944,8 +993,6 @@ function init() {
 
   els.speedSelect.addEventListener("change", () => {
     state.speed = Number(els.speedSelect.value);
-    scheduleTick();
-    scheduleSocialTick();
   });
 
   els.resumeDelaySelect.addEventListener("change", () => {
@@ -989,7 +1036,7 @@ function init() {
   document.querySelector('#buildingSelect').addEventListener('change', e => {
     const id = e.target.value;
     if (!id) return;
-    cancelConstruction();focusBuilding(id);inspectBuilding(id);e.target.value='';
+    cancelConstruction();inspectBuilding(id);focusBuilding(id);e.target.value='';
   });
   els.addPersonBtn.addEventListener("click", () => {
     // Create a new immigrant with random name
@@ -1046,7 +1093,7 @@ function init() {
     
     state.people.push(newPerson);
     addLog(`👋 ${newPerson.name} arrived in town from another place!`);
-    triggerEvent("👋 New Arrival!", `${newPerson.name} (${gender}, age ${age}) has arrived in town as a ${jobTemplate ? jobTemplate.name : 'job seeker'} with $${startingMoney}!`);
+    triggerEvent('A new neighbor', `${newPerson.name}, ${age}, arrived as a ${jobTitle} with $${startingMoney}.`, {personId:newPerson.id, placeId:newPerson.locationId, mood:'happy', line:'I just moved in!'});
     render();
   });
 
@@ -1061,14 +1108,17 @@ function init() {
   if(saved.ok)updateSaveStatus('Restored saved town');
   else if(state.saveBlocked)updateSaveStatus('Save needs attention');
   else updateSaveStatus(storage?'Autosave ready':'Local save unavailable');
-  syncControls();scheduleTick();scheduleSocialTick();
+  syncControls();
   window.setInterval(()=>persistTown(),10000);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')persistTown();});
+  document.addEventListener('visibilitychange',()=>{
+    state.lastFrameAt = 0;
+    if(document.visibilityState==='hidden')persistTown();
+  });
   window.addEventListener?.('pagehide',()=>persistTown());
   animatePeople(state,els,performance.now(), event => {
-    triggerEvent(event.title,event.message);
+    triggerEvent(event.title,event.message,event);
     render();
-  });
+  },stepTownTime,render);
   document.body?.removeAttribute('data-loading');
   document.body?.setAttribute('aria-busy','false');
 }

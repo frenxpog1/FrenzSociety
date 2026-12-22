@@ -88,7 +88,7 @@ globalThis.MutationObserver = class {
 };
 get("#populationSize").value = "15";
 get("#deathAge").value = "82";
-await import("../src/app.js");
+const {stepTownTime} = await import("../src/app.js");
 function dismiss() {
   for (let i = 0; i < 1000 && !get("#eventModal").hidden; i++)
     get("#closeEventModal").click();
@@ -317,10 +317,10 @@ test('normal conversations require arrival, while explicit time skips may abstra
   state.speech={};state.conversations=[];state.nextConversationAt=0;
   const original=Math.random;Math.random=()=>.2;
   try {
-    intervals.get(state.socialTimer)();
+    stepTownTime(4000);
     assert.equal(state.conversations.length,0);
     for(const p of state.people.slice(0,2))state.motion[p.id]={x:47,y:40,finalX:47,finalY:40,locationId:'town-square',route:[]};
-    state.nextConversationAt=0;intervals.get(state.socialTimer)();
+    state.nextConversationAt=0;stepTownTime(4000);
     assert.equal(state.conversations.length,1);
   } finally {Math.random=original;}
 });
@@ -363,7 +363,7 @@ test('hour skips leave residents working and live robberies reserve a victim onl
     assert.equal(state.crimeEncounters.length,0);
     assert.equal(state.people[0].status,'Working');
     for(const [index,person]of state.people.entries())state.motion[person.id]={...toPercent(660+index*28,426),route:[]};
-    intervals.get(state.tickTimer)();
+    stepTownTime(28000);
     assert.equal(state.crimeEncounters.length,1);
     assert.equal(state.crimeEncounters[0].victimId,victim.id);
     assert.equal(state.people[1].status,'Being approached');
@@ -394,4 +394,23 @@ test('pinch zoom cancels following and releasing fingers never selects a residen
   canvas.listeners.pointercancel({ pointerId: 1 });
   canvas.listeners.pointerup({ pointerId: 2, clientX: 400, clientY: 300 });
   resetCamera();
+});
+
+test('hidden and paused time preserve the remaining commute and bus on an explicit skip',()=>{
+  get('#restart').click();get('#confirmNewTown').click();
+  state.speed=1;
+  stepTownTime(14000);
+  assert.equal(state.hourProgress,14000);
+  try {
+    document.visibilityState='hidden';
+    stepTownTime(28000);
+    assert.equal(state.hour,9);
+    assert.equal(state.hourProgress,14000);
+  } finally { document.visibilityState='visible'; }
+  state.running=false;stepTownTime(28000);
+  assert.equal(state.hourProgress,14000);
+  get('#stepHour').click();
+  assert.equal(state.hour,10);
+  assert.equal(state.hourProgress,0);
+  assert.equal(state.motion['person-9'].vehicle,'bus');
 });

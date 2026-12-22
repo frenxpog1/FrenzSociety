@@ -6,14 +6,16 @@
 
 Frenz Society is a top-down browser sandbox about a town and the people who live in it. Residents make their own decisions as they work, eat, rest, spend money, and form relationships. Their needs, jobs and finances shape the day. A hungry worker might order lunch at the café, a job seeker might take a paid shift in Town Square, and an officer on night patrol might respond to a nearby robbery.
 
-You guide the neighborhood by observing residents, checking how the town is doing, welcoming newcomers, and placing buildings where they can serve the community. Follow one person to see how their day unfolds, or zoom out and look for shared problems such as crowded homes and a shortage of jobs. Optional community goals give you reasons to improve housing, meals, happiness and friendships at your own pace. The game uses original Canvas artwork and runs in the browser without runtime packages.
+You guide the neighborhood by observing residents, checking how the town is doing, welcoming newcomers, and placing buildings where they can serve the community. Follow one person to see how their day unfolds, or zoom out and look for shared problems such as crowded homes and a shortage of jobs. Optional community goals give you reasons to improve housing, meals, happiness and friendships at your own pace. The default view uses an orthographic 3D camera, original procedural models and a bundled copy of Three.js. The classic Canvas map is also available.
 
 ## Current features
 
 | System | What's playable now |
 | --- | --- |
 | Living residents | Residents have individual needs, money, jobs, personalities and routines. They can make friends, argue, form couples, raise children, get sick and grow older. The town has a school, hospital, church, casino and graveyard alongside homes and workplaces. |
-| Illustrated town | Explore sidewalks, crossings, gardens, picnic spots and the riverbank. Toggle roofs and furnished cutaways. Residents have matching portraits and distinct poses for walking, running, working, cooking, eating, sleeping and sweeping. |
+| 3D town | Explore the market, fountain, gardens, ponds, playgrounds, courtyards and riverbank. Toggle roofs and furnished cutaways. Residents have matching portraits and distinct poses for walking, running, working, cooking, eating, sleeping and sweeping. |
+| Getting around | Residents walk, cycle, drive or take a bus. A paid driver runs a four-stop loop from 06:00 to 18:00. Up to eight residents can ride at once. |
+| Conversations and reactions | Follow a conversation as the speakers take turns. Facial expressions, speech bubbles and short quotes show how people react to a robbery or a casino result. |
 | Work and the economy | Residents earn wages, pay taxes and daily expenses, and can receive promotions. Offices recruit eligible job seekers into vacancies. Hungry workers can take shifts to afford food, and eligible job seekers can earn $8 maintaining Town Square when the treasury has funds. The town can redistribute treasury funds, and the casino has its own bankroll. |
 | Staffed café | Customers travel to the café, queue, order from a server, wait for a cook, collect their food and eat at a table. Payment happens once. Customers still travelling cannot hold up the queue. |
 | Police and crime | Robberies play out between nearby outdoor residents, and available officers travel to intervene. A robber can surrender peacefully. An ordinary surrender keeps the victim's money safe and leads to three days in jail. A failed attempt lets the resident return to their routine. Night patrols carry directional flashlights. |
@@ -25,18 +27,27 @@ You guide the neighborhood by observing residents, checking how the town is doin
 
 ### Start the game
 
-Use Node.js 18 or later. From the project folder, run:
+On macOS, double-click **Play Willow Creek.command**. Leave the Terminal window open while playing. The launcher uses Node.js 18 or later. From a terminal you can also run
 
 ```bash
 npm start
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The local server lets the browser load the game's JavaScript modules.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Use the same browser and address each time to keep local saves together. The game needs no package install. The layers icon opens **Map tools**. Choose **Use 2D map** there, or open the [2D view](http://127.0.0.1:8000/?view=2d) to skip WebGL at startup.
+
+### Catch a moment
+
+Press **Resume** on a restored town. At normal speed an hour takes about 28 seconds of active play. Switching to a hidden tab freezes the simulation. Use normal speed to watch trips and conversations unfold. The hour and day shortcuts skip travel.
+
+- Choose **Watch** on a live alert to follow the resident. Once a scene ends, **Read** opens the saved account.
+- Open **Journal → Highlights** to find the latest 60 highlights, including missed alerts. Filter by topic or unread status, expand a conversation or follow someone involved.
+- Enable **Pause on robberies and casino results** in Highlights to stop the clock at a robbery threat or a casino result. Press **Resume** when you're ready.
+- Choose **Map tools → Bus** to follow the driver. Tap a rider's name on the follow card to stay with them when they get off. **Map tools → Casino** takes you to the casino.
 
 ### Your first day
 
 1. **Watch someone work.** Click a living resident on the map or choose one in **Residents**. The camera follows them, and the follow card shows their needs and activity. Open **Profile** for details such as their job, household and relationships.
-2. **Look inside the café.** Use the **Café** shortcut, then select the building to inspect it. Watch orders move from the counter to the kitchen and tables as time passes.
+2. **Look inside the café.** Use **Map tools → Café**, then select the building to inspect it. Watch orders move from the counter to the kitchen and tables as time passes.
 3. **Pick a town goal.** Open **Town** to see current housing, meal, happiness and friendship goals. The progress changes as residents go through their day.
 4. **Expand the neighborhood.** Open **Build**, choose a home, office, school or church, and select a lot. Green means the lot is clear. Use **Find open lot** for a suggestion, then confirm with **Build here**. Construction is free in the current sandbox. You can also choose **Welcome a neighbor** in the Build panel.
 5. **See what changed.** Let time run or step forward, then inspect a building or open **Journal**. Check who moved in, where people are working, or what happened while you were following someone.
@@ -47,9 +58,9 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The local server lets the b
 | --- | --- |
 | Pan and zoom | Drag the map. Scroll or use **+ / −** to zoom. With the map focused, arrow keys pan and **Home** resets the view. |
 | Follow or stop | Select a living resident on the map, in **Residents**, or in a building profile. Drag the map, press **Escape**, or use **×** on the follow card to stop. |
-| Inspect buildings | Select a building on the map or use **Town → Inspect a building**. Use **Labels** and **Interiors** to adjust the map view. |
+| Inspect buildings | Select a building on the map or use **Town → Inspect a building**. Try **Show exterior** or **Back to town** in the building profile. Use **Labels** and **All interiors** in Map tools to adjust the map view. |
 | Place a building | Click or tap a lot. With the map focused, arrow keys move the preview, **Shift** moves it farther, **Enter** confirms, and **Escape** cancels. |
-| Change time | Use **Pause / Resume**, **+1 hour**, or **+1 day**. **Space** toggles pause when the map is focused. **Settings** controls speed, event pauses, lifespan and starting population. |
+| Change time | Use the pause button or speed arrows. The clock arrow opens **+1 hour** and **+1 day**. **Space** toggles pause when the map is focused. **Settings** controls speed, event pauses, lifespan and starting population. |
 
 ### Save and return
 
@@ -66,10 +77,10 @@ The game is in active development. These are planned improvements and longer-ter
 | Near term | **Animation, UI and mobile polish** | More visible everyday activities, clearer feedback when residents change plans, richer street detail and better performance in busy scenes. |
 | Planned | **Resident stories and town progression** | Personal timelines for jobs, moves, relationships and major events. More meaningful community milestones and choices about how the town grows. |
 | Planned | **Furniture and home upgrades** | Place and rotate furniture, expand homes, and give residents usable paths to beds, seats and workstations after a layout change. |
-| Longer term | **Bicycles and cars** | Resident journeys that include finding a vehicle, following appropriate paths or roads, parking, and walking to the final destination. |
+| Longer term | **Traffic and parking** | Vehicle ownership, persistent parking spaces and right-of-way at junctions. |
 | Longer term | **New districts** | More room for neighborhoods and landmarks, with navigation, rendering and save support for a larger map. |
 
-Residents can currently overlap in tight spaces. Home finishes change the look of fixed room layouts, and the cars and bicycles on the map are scenery. See [DEVELOPMENT.md](DEVELOPMENT.md) for the roadmap and implementation details.
+People and vehicles can overlap in tight spaces. Home finishes change the look of fixed room layouts. See [DEVELOPMENT.md](DEVELOPMENT.md) for the roadmap and implementation details.
 
 ## Project setup and testing
 
@@ -78,14 +89,17 @@ npm test       # Run the regression suite
 npm run build  # Prepare the static game in dist/
 ```
 
-Serve `dist/` on a static host for the production build. The game update passed 81 automated checks covering resident behavior, economy, construction, café service, crime and save restoration.
+Serve `dist/` on a static host for the production build. The checks cover the simulation, 3D geometry, cutaway visibility, camera alignment, construction and save restoration. See [Rendering and design notes](RENDERING.md) for research and technical decisions.
 
 | Area | Files |
 | --- | --- |
-| App shell and controls | `index.html`, `styles.css`, `src/app.js`, `src/ui.js` |
+| App shell and controls | `index.html`, `styles.css`, `modern.css`, `src/app.js`, `src/ui.js` |
 | Resident decisions and money | `src/simulation.js`, `src/economy.js`, `src/employment.js` |
 | Movement, café and crime | `src/navigation.js`, `src/movement.js`, `src/activities.js`, `src/crime.js` |
-| Canvas art and animation | `src/world.js`, `src/characters.js`, `src/room-art.js`, `src/animation.js` |
+| Transport and street encounters | `src/transit.js`, `src/neighborhood.js` |
+| Conversations and highlights | `src/dialogue.js`, `src/bubbles.js`, `src/moments.js`, `src/stories.js` |
+| 3D models and lighting | `src/diorama/`, `src/vendor/` |
+| Camera, Canvas art and animation | `src/world.js`, `src/characters.js`, `src/room-art.js`, `src/animation.js` |
 | Saves and regression checks | `src/persistence.js`, `tests/` |
 
 See [REVIEW.md](REVIEW.md) for completed updates and verification, and [ART_DIRECTION.md](ART_DIRECTION.md) for the visual design.
