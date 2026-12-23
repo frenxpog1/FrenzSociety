@@ -1,10 +1,11 @@
 import http from "node:http";
+import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 const args = process.argv.slice(2);
 const option = (key, fallback) =>
   args.includes(key) ? args[args.indexOf(key) + 1] : fallback;
-const root = resolve(new URL("..", import.meta.url).pathname);
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const types = {
   ".html": "text/html",
   ".js": "text/javascript",

@@ -1,8 +1,12 @@
-# Modern Willow Creek
+# Willow Creek in miniature
 
-The current visual direction is a contemporary illustrated 2D neighborhood: smooth vector shapes, softly shaded materials, rounded furniture, restrained highlights, glass and concrete, and a light interface anchored by forest green. Character faces and articulated limbs are vector shapes, not pixel columns. Room geometry still shares the exact workstation and service positions used by simulation.
+The default view now uses 3D geometry with a fixed angled camera. Roofs open when a building is inspected. A warm cream HUD, illustrated town badge and tool icons leave the center clear for the simulation. See [Rendering and design notes](RENDERING.md) for methods, references, and the distinction between decorative scenery and simulation systems.
 
-Streets have separate asphalt, curb and sidewalk dimensions, intersection clearances, zebra crossings, stop markings, lighting, planters, benches, parked cars and bridge railings. Footpaths are generated from entrance-to-pavement routes and avoid occupied building footprints. The same planner routes residents between buildings with a preference for pavement and crossings. This is a pedestrian planner, not a vehicle traffic simulator; parked cars are scenic props.
+## Earlier illustrated map and current 2D fallback
+
+The Canvas direction is a contemporary illustrated 2D neighborhood: smooth vector shapes, softly shaded materials, rounded furniture, restrained highlights, glass and concrete, and a light interface anchored by forest green. Character faces and articulated limbs are vector shapes, not pixel columns. Room geometry still shares the exact workstation and service positions used by simulation.
+
+Streets have separate asphalt, curb and sidewalk dimensions, intersection clearances, zebra crossings, stop markings, lighting, planters, benches, bus stops and bridge railings. Footpaths are generated from entrance-to-pavement routes and avoid occupied building footprints. The same planner routes residents between buildings with a preference for pavement and crossings. Vehicle segments use road lanes. A resident drives each moving car and bus. Open roofs keep the driver and passengers visible from above. Bicycle wheels, pedals and the rider move together. Speech bubbles and facial expressions follow the same clock as the people.
 
 The map is 2300 × 1600 world units, with extra buildable land. Every building has an actual footprint that includes walls and clearance. Initial placement, expansion and road art use a shared street definition. Invalid placements return no building; there is no unchecked random fallback, and a failed home build does not charge its resident.
 

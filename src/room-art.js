@@ -432,6 +432,22 @@ export function drawRoom(ctx, b) {
         );
     }
   }
+  // Wall contact shading and daylight make the floor material read at close zoom.
+  const wallShade = ctx.createLinearGradient(x, y, x, y + 22);
+  wallShade.addColorStop(0, "#28463d30");
+  wallShade.addColorStop(1, "#28463d00");
+  ctx.fillStyle = wallShade;
+  ctx.fillRect(x, y, w, 22);
+  const daylight = ctx.createLinearGradient(x, y, x + w, y + h);
+  daylight.addColorStop(0, "#fff9dd20");
+  daylight.addColorStop(.5, "#fff9dd00");
+  daylight.addColorStop(1, "#264b3820");
+  ctx.fillStyle = daylight;
+  ctx.fillRect(x, y, w, h);
+  // A fine inner edge separates the floor from the cutaway walls.
+  ctx.strokeStyle = "#3a5c4a30";
+  ctx.lineWidth = .8;
+  ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
   ctx.restore();
   rounded(
     ctx,

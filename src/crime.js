@@ -1,6 +1,7 @@
 import { WORLD } from './spaces.js';
 import { buildingBounds, toPixels } from './layout.js';
-import { gameConfig } from './constants.js';
+import { buildings as town, gameConfig } from './constants.js';
+import { react, recordMoment } from './moments.js';
 import { clamp } from './utils.js';
 
 export const CRIME_RADIUS = 180, RESPONSE_RADIUS = 220;
@@ -17,10 +18,14 @@ function outdoor(m,buildings) {
 export function encounterFor(state,id) {
   return (state.crimeEncounters||[]).find(c=>[c.robberId,c.victimId,c.officerId].includes(id));
 }
+const unavailable = (state, p) => p.casinoVisit || state.motion?.[p.id]?.vehicle ||
+  state.motion?.[p.id]?.mode === 'driver' ||
+  p.status === 'Driving the town bus';
 export function nearbyVictim(state,robber,victim,buildings) {
   const a=state.motion?.[robber.id],b=state.motion?.[victim.id];
   return !!(a&&b&&robber.alive&&victim.alive&&!robber.isChild&&!victim.isChild&&robber.id!==victim.id&&
     !robber.jailHoursRemaining&&!victim.jailHoursRemaining&&!robber.mealOrder&&!victim.mealOrder&&
+    !unavailable(state,robber)&&!unavailable(state,victim)&&
     !victim.job?.title?.includes('Police')&&!encounterFor(state,robber.id)&&!encounterFor(state,victim.id)&&
     crimeDistance(a,b)<=CRIME_RADIUS&&outdoor(a,buildings)&&outdoor(b,buildings));
 }
@@ -45,7 +50,6 @@ export function stageRobbery(state, robber, victim, buildings, rng = Math.random
     shotBy:null,shotTarget:null,before:{}};
   for(const p of [robber,victim]) {
     c.before[p.id]={status:p.status,locationId:p.locationId};
-    delete state.speech?.[p.id];
   }
   state.crimeEncounters.push(c);
   robber.status='Approaching a robbery target';victim.status='Being approached';
@@ -59,9 +63,53 @@ function onDuty(p,hour) {
 export function respondingOfficer(state,c,buildings) {
   const origin=state.motion[c.robberId];
   if(!origin)return null;
-  return state.people.filter(p=>onDuty(p,state.hour)&&!encounterFor(state,p.id)&&
+  return state.people.filter(p=>onDuty(p,state.hour)&&!unavailable(state,p)&&!encounterFor(state,p.id)&&
     state.motion[p.id]&&outdoor(state.motion[p.id],buildings)&&crimeDistance(origin,state.motion[p.id])<=RESPONSE_RADIUS)
     .sort((a,b)=>crimeDistance(origin,state.motion[a.id])-crimeDistance(origin,state.motion[b.id]))[0]||null;
+}
+// The encounter position is on the street. Home and job IDs describe where
+// people were headed, so report the nearest landmark and the actual coordinates.
+function street(c,buildings) {
+  const near = buildings.reduce((a,b) => !a || crimeDistance(c,b) < crimeDistance(c,a) ? b : a, null);
+  return { kind:'crime', x:c.x, y:c.y, placeId:near?.id, officerId:c.officerId,
+    personId:c.victimId, otherId:c.robberId };
+}
+function threat(state,c,robber,victim,buildings) {
+  const location = street(c,buildings);
+  const near = buildings.find(b=>b.id===location.placeId);
+  recordMoment(state,{
+    ...location, outcome:'threat', urgent:true,
+    title:'Robbery reported',
+    detail:robber.name+' threatened '+victim.name+' with a '+c.weapon+
+      (near ? ' near '+near.name : '')+'.',
+    mood:'scared', line:'Help! I’m being robbed!',
+  });
+  react(state,robber.id,'nervous','Hand it over!', 'crime');
+  for (const witness of state.people) {
+    const m=state.motion[witness.id];
+    if (!m || !witness.alive || unavailable(state,witness) || onDuty(witness,state.hour) || encounterFor(state,witness.id) ||
+        crimeDistance(c,m)>90 || !outdoor(m,buildings)) continue;
+    react(state,witness.id,'scared','Someone call the police!', 'crime', 4);
+  }
+}
+
+function resolution(state,c,r,v,o,title,detail,buildings) {
+  const caught = c.outcome==='arrested'||c.outcome==='surrendered';
+  const fatal = c.outcome.endsWith('-down');
+  const line = !v.alive ? '' : caught ? 'I’m safe. Thank you!' : fatal ? 'We need help!' :
+    c.amount ? 'They took my $'+c.amount+'!' : 'I’m shaken up.';
+  const location=street(c,buildings);
+  recordMoment(state,{
+    ...location, title, detail, amount:-c.amount || 0, outcome:c.outcome,
+    urgent:fatal, mood:caught?'relieved':'scared', line,
+  });
+  if(!v.alive) delete state.reactions?.[v.id];
+  if(r.alive) react(state,r.id,caught?'nervous':'scared',
+    caught ? 'I’m going to jail.' : 'I need to get out of here!', 'crime');
+  else delete state.reactions[r.id];
+  if(o?.alive) react(state,o.id,fatal?'sad':'relieved',
+    fatal ? 'Send medical help.' : 'Suspect in custody.', 'crime');
+  else if(o) delete state.reactions[o.id];
 }
 function facing(a,b) {
   const dx=(b.x-a.x)*WORLD.width,dy=(b.y-a.y)*WORLD.height;
@@ -88,6 +136,7 @@ export function crimeDirective(state,p) {
 function release(state,c,cancelled=false) {
   for(const id of [c.robberId,c.victimId,c.officerId]) {
     const p=personById(state,id),before=c.before[id];
+    if(cancelled && state.reactions?.[id]?.kind==='crime') delete state.reactions[id];
     if(!p||!p.alive||p.jailHoursRemaining||!before)continue;
     p.locationId=before.locationId;
     p.status=cancelled||id===c.officerId?before.status:id===c.victimId?'Shaken after robbery':'Fleeing after robbery';
@@ -119,7 +168,7 @@ function chooseOutcome(state,c,rng) {
     else if(['arrested','robber-down'].includes(c.outcome)){c.shotBy=c.officerId;c.shotTarget=c.robberId;}
   } else c.outcome='arrested';
 }
-function settle(state,c,rng) {
+function settle(state,c,rng,buildings=town) {
   const r=personById(state,c.robberId),v=personById(state,c.victimId),o=personById(state,c.officerId);
   const fatal=c.outcome==='victim-down'?v:c.outcome==='officer-down'?o:c.outcome==='robber-down'?r:null;
   if(fatal){fatal.alive=false;fatal.deathDay=state.day;fatal.status=c.outcome==='officer-down'?'Killed in the line of duty':c.outcome==='robber-down'?'Killed by Police':'Murdered during robbery';}
@@ -144,7 +193,11 @@ function settle(state,c,rng) {
     c.outcome==='robber-down'?`Officer ${o.name} fired during the robbery. ${r.name} died at the scene.`:
     c.outcome==='officer-down'?`${r.name} killed Officer ${o.name} during the confrontation and escaped with $${c.amount}.`:
     `${v.name} died during ${r.name}'s robbery. $${c.amount} was stolen.`;
-  return {title,message};
+  if (v.alive) v.status = c.amount ? 'Robbed of $'+c.amount : 'Safe after the robbery';
+  if (o?.alive) o.status = 'Securing the scene';
+  if (r.alive && !r.jailHoursRemaining) r.status = 'Fleeing after robbery';
+  resolution(state,c,r,v,o,title,message,buildings);
+  return {title,message,kind:'crime'};
 }
 export function advanceCrimes(state,seconds,buildings,rng=Math.random) {
   if(!state.running||seconds<=0)return [];
@@ -155,17 +208,25 @@ export function advanceCrimes(state,seconds,buildings,rng=Math.random) {
     if(c.phase==='aftermath') {if(c.elapsed<3)keep.push(c);else release(state,c);continue;}
     if(!r?.alive||!v?.alive||r.jailHoursRemaining||v.jailHoursRemaining||!state.motion[r.id]||!state.motion[v.id]||c.age>25){release(state,c,true);continue;}
     if(c.phase==='approach') {
-      if(crimeDistance(state.motion[r.id],{x:c.x,y:c.y})<=24){c.phase='threat';c.elapsed=0;r.status='Threatening a robbery victim';v.status='Being robbed';}
+      if(crimeDistance(state.motion[r.id],{x:c.x,y:c.y})<=24){
+        c.phase='threat';c.elapsed=0;r.status='Threatening a robbery victim';v.status='Being robbed';
+        threat(state,c,r,v,buildings);
+      }
     } else if(c.phase==='threat') {
       const cop=c.elapsed>=.6?respondingOfficer(state,c,buildings):null;
-      if(cop){c.officerId=cop.id;c.before[cop.id]={status:cop.status,locationId:cop.locationId};cop.status='Responding to a robbery';delete state.speech?.[cop.id];c.phase='respond';c.elapsed=0;}
+      if(cop){c.officerId=cop.id;c.before[cop.id]={status:cop.status,locationId:cop.locationId};cop.status='Responding to a robbery';c.phase='respond';c.elapsed=0;
+        react(state,cop.id,'nervous','I’m on my way!', 'crime');
+      }
       else if(c.elapsed>=4){chooseOutcome(state,c,rng);c.phase='confront';c.elapsed=0;}
     } else if(c.phase==='respond') {
       const cop=personById(state,c.officerId),m=state.motion[c.officerId];
-      if(!cop||!onDuty(cop,state.hour)||!m){if(cop?.alive)Object.assign(cop,c.before[cop.id]);delete c.before[c.officerId];c.officerId=null;c.phase='threat';c.elapsed=0;}
-      else if(crimeDistance(m,state.motion[r.id])<45){chooseOutcome(state,c,rng);c.phase='confront';c.elapsed=0;cop.status='Intervening in a robbery';}
+      if(!cop||!onDuty(cop,state.hour)||!m||unavailable(state,cop)){if(cop?.alive)Object.assign(cop,c.before[cop.id]);delete c.before[c.officerId];c.officerId=null;c.phase='threat';c.elapsed=0;}
+      else if(crimeDistance(m,state.motion[r.id])<45){chooseOutcome(state,c,rng);c.phase='confront';c.elapsed=0;cop.status='Intervening in a robbery';
+        react(state,cop.id,'angry','Drop the weapon!', 'crime');
+        if(c.outcome==='surrendered') react(state,r.id,'nervous','I give up!', 'crime');
+      }
       else if(c.elapsed>=5){Object.assign(cop,c.before[cop.id]);delete c.before[cop.id];c.officerId=null;chooseOutcome(state,c,rng);c.phase='confront';c.elapsed=0;}
-    } else if(c.phase==='confront'&&c.elapsed>=1){events.push(settle(state,c,rng));c.phase='aftermath';c.elapsed=0;}
+    } else if(c.phase==='confront'&&c.elapsed>=1){events.push(settle(state,c,rng,buildings));c.phase='aftermath';c.elapsed=0;}
     keep.push(c);
   }
   state.crimeEncounters=keep;

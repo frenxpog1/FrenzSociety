@@ -749,66 +749,89 @@ h3 {
 }
 @media (max-width: 650px) {
   .topbar {
-    height: 70px;
-    padding: 11px;
-    gap: 9px;
+    height: auto;
+    min-height: 60px;
+    padding: max(7px, env(safe-area-inset-top)) 10px 7px;
+    gap: 8px;
   }
   .brand-mark {
     width: 32px;
     height: 34px;
-    border-radius: 9px;
+    flex-shrink: 0;
     font-size: 22px;
   }
-  .eyebrow {
-    font-size: 6px;
-    letter-spacing: 1px;
+  .brand .eyebrow {
+    display: none;
   }
   h1 {
-    font-size: 18px;
+    font-size: clamp(15px, 4.5vw, 21px);
   }
   .clock-panel {
-    gap: 7px;
-    padding-right: 0;
-    border: 0;
-    font-size: 9px;
+    margin-left: auto;
+    white-space: nowrap;
+    font-size: 10px;
   }
   .clock-panel strong {
     font-size: 16px;
   }
   #settingsBtn {
-    padding: 9px 7px;
-    font-size: 9px;
+    min-height: 44px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+  .game-body {
+    position: relative;
+    flex-direction: column-reverse;
   }
   .rail {
-    width: 58px;
-    padding: 13px 4px;
-    gap: 8px;
+    width: 100%;
+    padding: 4px 8px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    border-right: 0;
+    border-top: 1px solid var(--paper-edge);
+    box-shadow: none;
   }
   .rail button {
-    font-size: 8px;
+    min-height: 48px;
+    padding: 4px;
+    gap: 3px;
+    font-size: 11px;
   }
   .rail button svg {
     width: 21px;
     height: 21px;
   }
+  .rail-bottom {
+    display: none;
+  }
   .drawer {
     position: absolute;
-    right: 0;
-    top: 70px;
-    bottom: 61px;
-    width: min(330px, calc(100vw - 58px));
+    inset: auto 0 59px;
+    width: 100%;
+    max-height: 82%;
     z-index: 5;
-    box-shadow: -20px 0 60px #244b3540;
+    border-left: 0;
+    border-top: 1px solid var(--paper-edge);
+    border-radius: 16px 16px 0 0;
+    overscroll-behavior: contain;
+  }
+  .drawer button, .modal button {
+    min-height: 44px;
+  }
+  .drawer input:not([type="range"]), .drawer select {
+    font-size: 16px;
   }
   .timebar {
-    height: 61px;
-    padding: 8px 11px;
+    height: auto;
+    min-height: 57px;
+    padding: 6px 10px max(6px, env(safe-area-inset-bottom));
     gap: 8px;
   }
   .town-status {
     min-width: 0;
-    font-size: 9px;
-    max-width: 75px;
+    font-size: 10px;
   }
   .time-controls {
     margin-left: auto;
@@ -816,8 +839,10 @@ h3 {
     gap: 5px;
   }
   .time-controls button {
-    font-size: 10px;
-    padding: 10px;
+    min-height: 44px;
+    font-size: 11px;
+    padding: 6px 10px;
+    white-space: nowrap;
   }
   .time-hint {
     display: none;
@@ -845,21 +870,25 @@ h3 {
     padding: 3px;
   }
   .camera-tools button {
-    padding: 9px 7px;
-    font-size: 10px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 5px;
+    font-size: 11px;
   }
   .scene-shortcuts {
     left: 10px;
     bottom: 64px;
   }
   .scene-shortcuts button {
-    padding: 8px 12px;
-    font-size: 10px;
+    min-height: 44px;
+    padding: 5px 10px;
+    font-size: 11px;
   }
   .place-focus {
     bottom: 116px;
     font-size: 9px;
     max-width: 95%;
+    white-space: normal;
     padding: 9px 10px;
   }
   .town-notice {
@@ -1186,7 +1215,7 @@ body[data-loading] .game-shell {
   .construction-copy strong { font-size: 17px; }
   .construction-copy { gap: 4px; }
   .construction-bar p { margin: 7px 0 9px; }
-  .construction-actions button { flex: 1; min-height: 38px; }
+  .construction-actions button { flex: 1; min-height: 44px; }
 }
 
 /* Faces and uniforms match the residents in the world. */
@@ -1361,3 +1390,21 @@ button.primary-button {
 .resident-need.mood { --meter-color: #5e8965; }
 .resident-alert { margin-top: 8px; color: #8b4938; font-size: 10px; font-weight: 650; }
 .resident-age { white-space: nowrap; }
+
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .topbar, .timebar { height: 52px; padding-block: 4px; }
+  .time-hint, .map-hint, .rail-bottom { display: none; }
+  .game-body { position: relative; flex-direction: row; }
+  .rail { display: flex; width: 76px; padding: 4px; gap: 2px; }
+  .rail button { min-height: 44px; padding: 3px; gap: 2px; font-size: 10px; }
+  .drawer { position: absolute; inset: 0 0 0 auto; width: min(330px, 70%); max-height: none; z-index: 5; }
+  .camera-tools button, .scene-shortcuts button, .time-controls button,
+  .drawer button, #settingsBtn { min-height: 44px; }
+}
+
+@media (pointer: coarse) {
+  .game-shell {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}

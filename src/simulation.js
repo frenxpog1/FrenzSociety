@@ -1,4 +1,6 @@
 import { nearbyVictim } from './crime.js';
+import { reactionFor, recordMoment } from './moments.js';
+import { settleFinances } from './economy.js';
 import { requestMeal } from './activities.js';
 // Core simulation logic
 import { gameConfig, buildings, entryLevelJobs, jobs } from './constants.js';
@@ -37,7 +39,102 @@ function payWage(person, gross) {
   person.treasuryContribution = (person.treasuryContribution || 0) + tax;
 }
 
-export function updatePerson(person, state, addLogFn, { tryRobbery } = {}) {
+function visitCasino(next, state, casino, visit, skipTravel, log) {
+  next.locationId = casino.id;
+  next.status = "Heading to the casino";
+  next.casinoVisit = visit;
+  if (skipTravel) playAtTable(next, state, log);
+  return next;
+}
+
+function noWager(person, state, casino, closed) {
+  person.status = closed ? "Casino closed" : "No money to bet";
+  recordMoment(state, {
+    kind: "casino", personId: person.id, placeId: casino.id, amount: 0,
+    outcome: closed ? "closed" : "broke", mood: closed ? "sad" : "nervous",
+    title: closed ? "Casino closed" : person.name + " is out of money",
+    detail: closed ? person.name + " found the casino out of funds. No bet was placed."
+      : person.name + " had no money left on arrival. No bet was placed.",
+    line: closed ? "They're out of chips. Let's go." : "My pockets are empty.",
+  });
+}
+
+// Wagers are decided at the table so a delayed trip cannot spend money twice,
+// reserve yesterday's bankroll, or report a result from across town.
+function playAtTable(p, state, log) {
+  const visit = p.casinoVisit;
+  delete p.casinoVisit;
+  const casino = getBuilding(p.locationId);
+  if (!p.alive || p.jailHoursRemaining || casino?.type !== "casino") return;
+  const allIn = visit === "allIn", desperate = visit === "desperate";
+  const addiction = p.gamblingAddiction || 0;
+  const bet = allIn ? p.money : desperate ? Math.floor(p.money * .8) : Math.min(p.money, 40 + addiction * 3);
+  if (state.casinoBankroll <= 0 || bet <= 0) {
+    noWager(p, state, casino, state.casinoBankroll <= 0);
+    return;
+  }
+  const hit = Math.random() < .45;
+  const payout = hit ? Math.min(bet * 2, state.casinoBankroll + bet) : 0;
+  const tax = Math.floor(hit ? payout * .2 : bet * .5);
+  const net = payout - bet - (hit ? tax : 0);
+  p.casinoContribution = hit ? bet : bet - tax;
+  p.casinoPayout = payout;
+  p.treasuryContribution = tax;
+  p.money += net;
+  p.energy = clamp(p.energy - (desperate ? 8 : 10), 0, 100);
+  const broke = p.money === 0;
+  const win = net > 0;
+  if (win) {
+    p.happiness = clamp(p.happiness + (allIn ? 60 : desperate ? 50 : 40), 0, 100);
+    p.gamblingAddiction = addiction + (allIn ? 10 : desperate ? 8 : 5);
+    if (allIn || desperate) p.depressedHours = 0;
+    p.status = "Won at the casino";
+  } else if (net < 0) {
+    p.happiness = clamp(p.happiness - (desperate ? 20 : 15), 0, 100);
+    p.gamblingAddiction = addiction + (allIn ? 5 : desperate ? 3 : 2);
+    p.status = broke ? "Out of money at the casino" : "Lost money at the casino";
+  } else p.status = "Broke even at the casino";
+  const amount = "$" + Math.abs(net);
+  const result = win ? "won " + amount : net < 0 ? "lost " + amount : "broke even";
+  const closed = state.casinoBankroll + p.casinoContribution - payout <= 0;
+  const title = broke ? p.name + " lost their last " + amount : p.name + " " + result;
+  const detail = p.name + " bet $" + bet + (hit ? ", received $" + payout + " and paid $" + tax + " tax" : "") +
+    ". Balance $" + p.money + "." + (closed ? " The casino is out of funds." : "");
+  const line = broke ? "I lost my last " + amount + "." : win ? "I'm up " + amount + "!" :
+    net === 0 ? "I'm right where I started." : hit ? "Down " + amount + " after tax." :
+      p.money < gameConfig.mealCost ? "I can't afford dinner." : "I lost " + amount + "!";
+  recordMoment(state, {
+    kind: "casino", title, detail, personId: p.id, placeId: p.locationId,
+    outcome: broke ? "broke" : win ? "win" : net < 0 ? "loss" : "even",
+    amount: net, mood: win ? "excited" : broke ? "scared" : net < 0 ? "sad" : "relieved", line,
+    urgent: broke,
+  });
+  const major = allIn || bet >= (desperate ? 100 : 150);
+  if (major) p.modalEvent = { title, message: detail, kind: "casino" };
+  else if (log && (desperate || broke)) log(title + ". " + detail);
+}
+
+export function advanceCasinoVisits(state, arrived, onEvent = () => {}) {
+  if (!state.running) return;
+  for (const p of state.people) {
+    if (!p.casinoVisit) continue;
+    if (!p.alive || p.jailHoursRemaining || getBuilding(p.locationId)?.type !== "casino") {
+      delete p.casinoVisit;
+      continue;
+    }
+    if (!arrived.has(p.id)) continue;
+    playAtTable(p, state);
+    settleFinances(p, state);
+    if (p.modalEvent) {
+      const event = p.modalEvent;
+      delete p.modalEvent;
+      onEvent(event);
+      if (!state.running) break;
+    }
+  }
+}
+
+export function updatePerson(person, state, addLogFn, { tryRobbery, skipTravel = !state.running || !state.motion?.[person.id] } = {}) {
   if (!person.alive) return person;
 
   let next = { ...person };
@@ -114,6 +211,8 @@ export function updatePerson(person, state, addLogFn, { tryRobbery } = {}) {
   }
 
   if (ageYears >= state.deathAge) {
+    delete next.mealOrder;
+    delete next.casinoVisit;
     addLogFn(`${next.name} died of old age at ${ageYears}.`);
     return {
       ...next,
@@ -137,8 +236,20 @@ export function updatePerson(person, state, addLogFn, { tryRobbery } = {}) {
       next.status = "Released from jail";
       next.locationId = next.homeId ?? "town-square";
       addLogFn(`🚔 ${next.name} was released from jail after serving their time.`);
+      recordMoment(state, { kind: "crime", title: next.name + " left jail", detail: next.name + " finished their sentence.",
+        outcome: "released", personId: next.id, placeId: "jail-1", mood: "relieved", line: "Fresh air at last." });
     }
     return next;
+  }
+
+  if (next.casinoVisit) {
+    if (skipTravel) playAtTable(next, state, addLogFn);
+    return next;
+  }
+  if (!skipTravel && getBuilding(next.locationId)?.type === "casino") {
+    const reaction = reactionFor(state, next.id);
+    if (reaction?.kind === "casino" && reaction.expiresAt - (state.activitySeconds || 0) > 3)
+      return next;
   }
 
   if (next.mealOrder) {
@@ -182,6 +293,21 @@ export function updatePerson(person, state, addLogFn, { tryRobbery } = {}) {
         deathDay: state.day,
       };
     }
+  }
+
+  // The driver carries lunch. Keep the route staffed while paying for food
+  // and collecting the same taxed wage as other workers.
+  if (next.job?.title === "Bus Driver" && isWorkHour(next, state.hour) && !next.sick) {
+    next.locationId = "town-square";
+    next.status = "Driving the town bus";
+    payWage(next, next.job.wage);
+    if (next.hunger >= 62 && next.money >= gameConfig.mealCost) {
+      next.money -= gameConfig.mealCost;
+      next.hunger = clamp(next.hunger - 42, 0, 100);
+      next.mealsMissed = 0;
+      next.energy = clamp(next.energy + 4, 0, 100);
+    }
+    return next;
   }
 
   // Residents must be able to earn their next meal even when already hungry.
@@ -231,103 +357,23 @@ export function updatePerson(person, state, addLogFn, { tryRobbery } = {}) {
   if (next.happiness <= 15) {
     next.depressedHours += 1;
     
-    // LAST CHANCE: If happiness hits 0 and they have money, go all-in at casino
+    // Residents at their lowest mood may choose an all-in stake.
     const isCop = next.job && next.job.title && next.job.title.includes("Police");
     if (next.happiness === 0 && next.money >= 20 && state.hour >= 10 && state.hour <= 23 && (!isCop || Math.random() < 0.3)) {
       const casino = buildings.find(b => b.type === "casino");
       if (casino && state.casinoBankroll >= gameConfig.casinoBrokeThreshold) {
-        next.locationId = casino.id;
-        const allIn = Math.floor(next.money); // Bet EVERYTHING
-        next.money = 0;
-        next.energy = clamp(next.energy - 10, 0, 100);
-        // Bet tracked for casino balance
-        
-        if (Math.random() < 0.45) { // 45% chance to win
-          const winnings = Math.min(allIn * 2, Math.max(0, state.casinoBankroll) + allIn);
-          next.casinoContribution = allIn;
-          next.casinoPayout = winnings; // Casino pays out
-          const tax = Math.floor(winnings * 0.2);
-          next.treasuryContribution = tax;
-          next.money = (winnings - tax);
-          next.happiness = clamp(next.happiness + 60, 0, 100); // MASSIVE boost
-          next.gamblingAddiction = (next.gamblingAddiction || 0) + 10;
-          next.depressedHours = 0;
-          next.status = "WON EVERYTHING at Casino!";
-          addLogFn(`🎰🔥 ${next.name} bet their LAST $${allIn} in a final desperate gamble and WON $${winnings}! LIFE SAVED!`);
-          next.modalEvent = {
-            title: "🎰🔥 MIRACLE WIN!",
-            message: `${next.name} was at rock bottom (0% happiness) and bet their LAST $${allIn}... and WON $${winnings}! Their life is saved!`
-          };
-        } else {
-          next.happiness = 0;
-          // 50% of losses go to town treasury
-          const treasuryShare = Math.floor(allIn * 0.5);
-          next.treasuryContribution = treasuryShare;
-            const casinoShare = allIn - treasuryShare;
-            next.casinoContribution = casinoShare;
-          next.gamblingAddiction = (next.gamblingAddiction || 0) + 5;
-          next.status = "Lost everything - final gamble";
-          addLogFn(`💀 ${next.name} bet everything ($${allIn}) in a final desperate gamble... and lost it all.`);
-          next.modalEvent = {
-            title: "💀 TOTAL RUIN",
-            message: `${next.name} bet their last $${allIn} in desperation... and lost everything. Balance: $0. They may not survive this.`
-          };
-        }
-        return next;
+        return visitCasino(next, state, casino, "allIn", skipTravel, addLogFn);
       }
     }
     
-    // Desperate people try entertainment/gambling as last resort BEFORE suicide
+    // Residents in a low mood may take a more expensive outing.
     if (!next.isChild && next.money <= 50 && next.depressedHours >= 3 && state.hour >= 10 && state.hour <= 23) {
       const entertainment = buildings.filter(b => ["cinema", "casino"].includes(b.type));
       if (entertainment.length > 0 && next.money >= 15) {
-        // Desperate people gamble more - it's their last hope
         const casino = entertainment.find(b => b.type === "casino");
         const isCop = next.job && next.job.title && next.job.title.includes("Police");
         if (casino && state.casinoBankroll >= gameConfig.casinoBrokeThreshold && Math.random() < 0.7 && (!isCop || Math.random() < 0.3)) { // Cops less likely to gamble desperately
-          next.locationId = casino.id;
-          const bet = Math.floor(next.money * 0.8); // Bet almost everything!
-          next.money -= bet;
-          next.energy = clamp(next.energy - 8, 0, 100);
-          // Bet tracked for casino balance
-          
-          if (Math.random() < 0.45) { // 45% chance to win
-            const winnings = Math.min(bet * 2, Math.max(0, state.casinoBankroll) + bet);
-            next.casinoContribution = bet;
-            next.casinoPayout = winnings; // Casino pays out
-            const tax = Math.floor(winnings * 0.2);
-            next.treasuryContribution = tax;
-            next.money += (winnings - tax);
-            next.happiness = clamp(next.happiness + 50, 0, 100); // HUGE happiness boost
-            next.gamblingAddiction = (next.gamblingAddiction || 0) + 8;
-            next.depressedHours = 0; // Reset depression!
-            next.status = "Won BIG at Casino!";
-            addLogFn(`🎰💰 ${next.name} was desperate and bet everything ($${bet}) at the Casino and WON $${winnings}! Life saved!`);
-            if (bet >= 100) { // Only show modal for big desperate wins ($100+)
-              next.modalEvent = {
-                title: "🎰💰 DESPERATE WIN!",
-                message: `${next.name} was desperate (${Math.round(next.happiness - 50)}% happiness) and bet $${bet}... and WON $${winnings}! They're saved!`
-              };
-            }
-          } else {
-            const balanceLeft = Math.floor(next.money);
-            // 50% of losses go to town treasury
-            const treasuryShare = Math.floor(bet * 0.5);
-            next.treasuryContribution = treasuryShare;
-            const casinoShare = bet - treasuryShare;
-            next.casinoContribution = casinoShare;
-            next.happiness = clamp(next.happiness - 20, 0, 100);
-            next.gamblingAddiction = (next.gamblingAddiction || 0) + 3;
-            next.status = "Lost everything gambling";
-            addLogFn(`💸 ${next.name} gambled their last $${bet} in desperation and lost it all... Balance: $${balanceLeft}`);
-            if (bet >= 100) { // Only show modal for big desperate losses ($100+)
-              next.modalEvent = {
-                title: "💸 DESPERATE LOSS",
-                message: `${next.name} was desperate and bet $${bet}... and lost it all. Balance: $${balanceLeft}. Things are looking grim.`
-              };
-            }
-          }
-          return next;
+          return visitCasino(next, state, casino, "desperate", skipTravel, addLogFn);
         }
         
         // Or try cinema/mall if they have a bit more money
@@ -515,7 +561,7 @@ export function updatePerson(person, state, addLogFn, { tryRobbery } = {}) {
     return next;
   }
 
-  // Entertainment & Gambling logic - NO COOLDOWN, SPAM AWAY!
+  // Evening entertainment and casino visits
   if (next.gamblingAddiction === undefined) next.gamblingAddiction = 0;
   const needsFun = next.happiness <= 70 || next.gamblingAddiction > 15;
   
@@ -530,6 +576,8 @@ export function updatePerson(person, state, addLogFn, { tryRobbery } = {}) {
       if (next.gamblingAddiction > 15 && Math.random() < 0.8) {
         // Addicts prefer casino, but if it's broke they go to town square
         if (casinoBroke) {
+          const casino = entertainment.find(b => b.type === "casino");
+          if (casino) noWager(next, state, casino, true);
           next.locationId = "town-square";
           next.status = "Casino closed - hanging out";
           next.happiness = clamp(next.happiness + 10, 0, 100);
@@ -548,66 +596,17 @@ export function updatePerson(person, state, addLogFn, { tryRobbery } = {}) {
         const availableEntertainment = casinoBroke 
           ? entertainment.filter(b => b.type !== "casino")
           : entertainment;
+        if (!availableEntertainment.length) noWager(next, state, entertainment[0], true);
         place = availableEntertainment[Math.floor(Math.random() * availableEntertainment.length)];
       }
 
       if (place) {
-        // Double-check casino isn't broke before allowing gambling
-        if (place.type === "casino" && casinoBroke) {
-          next.locationId = "town-square";
-          next.status = "Casino closed - hanging out";
-          next.happiness = clamp(next.happiness + 10, 0, 100);
-          next.energy = clamp(next.energy - 5, 0, 100);
-          return next;
-        }
-        
-        next.locationId = place.id;
-        next.energy = clamp(next.energy - 10, 0, 100);
-
         if (place.type === "casino") {
-          const isCop = next.job && next.job.title && next.job.title.includes("Police");
-          if (isCop && Math.random() < 0.8) return next; // Cops mostly avoid gambling, but can sometimes
-          const bet = Math.min(next.money, 40 + (next.gamblingAddiction * 3)); // Addicts bet more!
-          next.money -= bet;
-          // Bet tracked for casino balance
-          if (Math.random() < 0.45) { // 45% chance to win
-            const winnings = Math.min(bet * 2, Math.max(0, state.casinoBankroll) + bet);
-            next.casinoContribution = bet;
-            next.casinoPayout = winnings; // Casino pays out
-            const tax = Math.floor(winnings * 0.2);
-            next.treasuryContribution = tax;
-            next.money += (winnings - tax);
-            next.happiness = clamp(next.happiness + 40, 0, 100);
-            next.gamblingAddiction += 5; // Winning causes addiction
-            next.status = "Won BIG at Casino!";
-            if (bet >= 150) { // Only show modal for HUGE wins ($150+)
-              addLogFn(`🎰 ${next.name} bet $${Math.floor(bet)} at the Casino and WON $${Math.floor(winnings)}!`);
-              next.modalEvent = {
-                title: "🎰 JACKPOT!",
-                message: `${next.name} just won massive at the Casino, walking away with $${Math.floor(winnings)}! The drinks are on them!`
-              };
-            }
-          } else {
-            // 50% of losses go to town treasury
-            const treasuryShare = Math.floor(bet * 0.5);
-            next.treasuryContribution = treasuryShare;
-            const casinoShare = bet - treasuryShare;
-            next.casinoContribution = casinoShare;
-            next.happiness = clamp(next.happiness - 15, 0, 100);
-            next.gamblingAddiction += 2; // Losing still forms the habit
-            next.status = "Lost money at Casino";
-            const balanceLeft = Math.floor(next.money);
-            if (bet >= 150) { // Only show modal for HUGE losses ($150+)
-              addLogFn(`💸 ${next.name} lost $${Math.floor(bet)} at the Casino! Balance: $${balanceLeft}`);
-              next.modalEvent = {
-                title: "💸 CRUSHING LOSS!",
-                message: `${next.name} just lost $${Math.floor(bet)} at the Casino! They're down to only $${balanceLeft}...`
-              };
-            } else if (next.money <= 10) {
-              addLogFn(`💸 ${next.name} went completely broke gambling at the Casino!`);
-            }
-          }
+          if (isPolice && Math.random() < .8) return next;
+          return visitCasino(next, state, place, "regular", skipTravel, addLogFn);
         } else {
+          next.locationId = place.id;
+          next.energy = clamp(next.energy - 10, 0, 100);
           next.status = `Having fun at ${place.name}`;
           next.money -= 35;
           next.happiness = clamp(next.happiness + 35, 0, 100);

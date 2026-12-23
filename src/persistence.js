@@ -1,3 +1,4 @@
+import { restoreTransit } from './transit.js';
 import { decodeCrimeEncounters } from './crime.js';
 import { homeStyles } from "./home-design.js";
 // Versioned saves contain gameplay data only. Timers, DOM and wall-clock deadlines are never restored.
@@ -90,6 +91,13 @@ export function createSnapshot(state, buildings, jobs, now = new Date()) {
     "eventLog",
     "conversations",
     "recentEvents",
+    "moments",
+    "pauseForStories",
+    "hourProgress",
+    "socialProgress",
+    "nextStreetEvent",
+    "activeChat",
+    "reactions",
     "townTreasury",
     "casinoBankroll",
     "deaths",
@@ -179,6 +187,7 @@ export function decodeSnapshot(raw) {
     robberyConfidence: [0, 1e6],
     gamblingAddiction: [0, 1e8],
     lastKillDay: [0, 1e8],
+    lastOpportunity: [0, 3e9],
     deathDay: [0, 1e8],
   };
   const flags = [
@@ -230,7 +239,13 @@ export function decodeSnapshot(raw) {
     ])
       result[key] ??= 0;
     result.job = job(p.job, places);
-    if (p.mealOrder) {
+    if (p.casinoVisit !== undefined && p.alive) {
+      if (!['allIn','desperate','regular'].includes(p.casinoVisit) ||
+          buildings.find(b=>b.id===result.locationId)?.type !== 'casino' || p.mealOrder)
+        fail("Invalid casino visit.");
+      result.casinoVisit = p.casinoVisit;
+    }
+    if (p.mealOrder && p.alive) {
       const o = p.mealOrder;
       if (result.locationId !== "restaurant")
         fail("A meal order refers to the wrong building.");
@@ -291,6 +306,7 @@ export function decodeSnapshot(raw) {
         x: number(v.x, 0, 100, "path position"),
         y: number(v.y, 0, 100, "path position"),
       }));
+      restoreTransit(m,value,people);
       value.pose = string(m.pose, 30);
       value.stationFacing = string(m.stationFacing, 10);
       value.facing = string(m.facing, 10);
@@ -318,6 +334,45 @@ export function decodeSnapshot(raw) {
       stamp: string(e.stamp, 60),
     }),
   );
+  const moods = ['scared','excited','sad','angry','happy','relieved','nervous'];
+  const kinds = ['crime','casino','chat','life','ride'];
+  const moments = array(t.moments ?? [], 60, 'story list').map(e => {
+    if (!isObject(e) || !kinds.includes(e.kind)) fail("Invalid journal story.");
+    const story = {
+      id: id(e.id), kind:e.kind, title:string(e.title,150), detail:string(e.detail,1500),
+      day:number(e.day,1,1e8,'story day'), hour:number(e.hour,0,23,'story hour'),
+      read:e.read === true, urgent:e.urgent === true,
+    };
+    // Historical participants can have left town since this was written.
+    for (const key of ['personId','otherId','officerId','placeId'])
+      if (e[key] != null) story[key] = id(e[key]);
+    if (moods.includes(e.mood)) story.mood = e.mood;
+    if (e.vehicle && ['bus','passenger','bike','car'].includes(e.vehicle)) story.vehicle = e.vehicle;
+    if (e.outcome) story.outcome = string(e.outcome,40);
+    if (e.line) story.line = string(e.line,240);
+    if (e.amount != null) story.amount = number(e.amount,-1e12,1e12,'story amount');
+    if (e.x != null && e.y != null) {
+      story.x = number(e.x,0,100,'scene position');
+      story.y = number(e.y,0,100,'scene position');
+    }
+    if (e.lines) story.lines = array(e.lines,10,'story dialogue').map(l => ({
+      speaker:string(l.speaker,60), text:string(l.text,500)
+    }));
+    return story;
+  });
+  unique(moments, 'journal stories');
+  const activitySeconds = number(t.activitySeconds ?? 0, 0, 1e12, "activity time");
+  const reactions = {};
+  for (const p of people) {
+    const r = t.reactions?.[p.id];
+    if (!r || !moods.includes(r.mood) || !kinds.includes(r.kind) || !p.alive) continue;
+    if (Number.isFinite(r.expiresAt) && r.expiresAt > activitySeconds && r.expiresAt <= activitySeconds + 30)
+      reactions[p.id] = {expiresAt:r.expiresAt, kind:r.kind,mood:r.mood,line:string(r.line,240)};
+  }
+  let activeChat = null;
+  const chat = moments.find(e=>e.id===t.activeChat?.id && (e.kind==='chat' || e.vehicle==='passenger'));
+  if (chat?.lines?.length && residents.has(chat.personId) && residents.has(chat.otherId))
+    activeChat = {...chat,startedAt:number(t.activeChat.startedAt,0,activitySeconds,'chat time')};
   const day = number(t.day, 1, 1e8, "day"),
     hour = number(t.hour, 0, 23, "hour");
   if (!Number.isInteger(day) || !Number.isInteger(hour))
@@ -354,6 +409,13 @@ export function decodeSnapshot(raw) {
       eventLog: log,
       conversations,
       recentEvents,
+      moments,
+      reactions,
+      activeChat,
+      pauseForStories:t.pauseForStories === true,
+      hourProgress:number(t.hourProgress ?? 0,0,28000,'hour progress'),
+      socialProgress:number(t.socialProgress ?? 0,0,4000,'social progress'),
+      nextStreetEvent:number(t.nextStreetEvent ?? 0,0,3e9,'street event time'),
       townTreasury: number(t.townTreasury, 0, 1e12, "treasury"),
       casinoBankroll: number(t.casinoBankroll, 0, 1e12, "casino funds"),
       deaths: number(t.deaths || 0, 0, 1e8, "death count"),
@@ -361,7 +423,7 @@ export function decodeSnapshot(raw) {
       selectedId: residents.has(t.selectedId)
         ? t.selectedId
         : people[0]?.id || null,
-      activitySeconds: number(t.activitySeconds || 0, 0, 1e12, "activity time"),
+      activitySeconds,
     },
   };
 }
@@ -372,11 +434,11 @@ export function applySnapshot(snapshot, state, buildings, jobs) {
   Object.assign(state, snapshot.state, {
     running: false,
     followId: null,
-    speech: {},
     recentTopics: {},
     modalQueue: [],
     lastFrameAt: 0,
-    nextConversationAt: performance.now() + 2500,
+    nextConversationAt: snapshot.state.activitySeconds + 3,
+    rideHighlights: {},
     notice: null,
   });
 }

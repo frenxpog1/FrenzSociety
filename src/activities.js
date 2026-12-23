@@ -1,3 +1,5 @@
+import { BUS_STOPS } from './transit.js';
+import { speakerFor } from './dialogue.js';
 import { hasArrived } from './movement.js';
 import { encounterFor } from './crime.js';
 import { isPatrolling } from './resident-behavior.js';
@@ -41,8 +43,25 @@ export function activityText(person) {
 export function residentActivity(state,person) {
   if(!person.alive || encounterFor(state,person.id))return person.status;
   if(isPatrolling(person,state.hour))return 'Patrolling the streets';
-  if(state.motion?.[person.id] && !hasArrived(state,person))
-    return 'Walking to '+(buildings.find(b=>b.id===person.locationId)?.name || 'town');
+  const chat = speakerFor(state,person.id);
+  if (chat && state.activeChat.kind === "chat") {
+    const partner = state.people.find(p=>p.id===chat.partnerId);
+    return (chat.mood==='angry' ? 'Arguing with ' : chat.speaking ? 'Talking to ' : 'Listening to ') + (partner?.name || 'a neighbor');
+  }
+  const m = state.motion?.[person.id];
+  if (m?.vehicle === 'bus') {
+    const onboard = state.people.filter(p => state.motion[p.id]?.vehicle === 'passenger').length;
+    const at = m.busStop != null;
+    const stop = BUS_STOPS[at ? m.busStop : m.busNext]?.name;
+    return 'Bus driver · ' + (at?'At ':'Next stop ') + stop + ' · ' + onboard + ' on board';
+  }
+  if (m?.waitingBus) return 'Waiting for the bus at ' + (BUS_STOPS[m.route?.[0]?.board]?.name || 'the curb');
+  if (m?.mode==='driver') return 'Walking to the bus stop';
+  if (m && !hasArrived(state,person)) {
+    const verb = {bike:'Cycling', car:'Driving', passenger:'Riding the bus'}[m.vehicle];
+    const destination = buildings.find(b=>b.id===person.locationId)?.name || 'town';
+    return (verb || (/running|fleeing|chasing/i.test(person.status) ? 'Running' : 'Walking')) + ' to ' + destination;
+  }
   return activityText(person);
 }
 export function advanceActivities(

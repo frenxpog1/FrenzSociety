@@ -1,0 +1,118 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildings } from "../src/constants.js";
+import { roomSize } from "../src/spaces.js";
+import { toPixels } from "../src/layout.js";
+import { entrancePaths } from "../src/navigation.js";
+import { project, ground } from "../src/diorama/projection.js";
+import { blocksView } from "../src/diorama/scene.js";
+import { makeKit, release } from "../src/diorama/kit.js";
+import { buildExterior, lotVariant } from "../src/diorama/buildings.js";
+import { buildInterior } from "../src/diorama/interiors.js";
+import { buildLandscape } from "../src/diorama/landscape.js";
+import { buildCountryside } from "../src/diorama/countryside.js";
+import { drawLife } from "../src/diorama/life.js";
+import { MeshLambertMaterial } from "../src/vendor/three.module.min.js";
+
+const enclosed = buildings.filter((b) => !["square", "graveyard"].includes(b.type));
+function lot(b) {
+  const { x, y: z } = toPixels(b),
+    [w, h] = roomSize(b);
+  return { b, x, z, w, h };
+}
+function batch(dynamic = false) {
+  const paint = new MeshLambertMaterial();
+  const kit = makeKit({ paint, glass: paint, shade: paint, light: paint }, dynamic);
+  // Three's instance transforms can be exercised without a canvas or GPU.
+  kit.sign = () => {};
+  return kit;
+}
+function verify(group) {
+  let count = 0;
+  for (const mesh of group.children) {
+    assert.ok(mesh.isInstancedMesh);
+    assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+    assert.ok(mesh.instanceColor.array.every(Number.isFinite));
+    count += mesh.count;
+  }
+  return count;
+}
+test("screen projection and ground picking agree across the map and at different zooms", () => {
+  for (const b of buildings)
+    for (const zoom of [0.46, 1, 2.5, 8]) {
+      const p = toPixels(b),
+        offset = project(p.x - 1050, p.y - 697);
+      const x = 690 + zoom * offset.x,
+        y = 410 + zoom * offset.y;
+      const q = ground((x - 690) / zoom, (y - 410) / zoom);
+      assert.ok(Math.abs(q.x + 1050 - p.x) < 1e-8);
+      assert.ok(Math.abs(q.y + 697 - p.y) < 1e-8);
+      assert.ok(project(p.x, p.y, 30).y < project(p.x, p.y).y);
+    }
+});
+test("a tall foreground spire clears the café, and buildings behind it keep their roofs", () => {
+  const cafe = lot(buildings.find((b) => b.type === "restaurant"));
+  const church = lot(buildings.find((b) => b.type === "church"));
+  assert.equal(blocksView(church, cafe), true);
+  assert.equal(blocksView(cafe, church), false);
+  assert.equal(blocksView(lot(buildings[0]), cafe), false);
+});
+test("all enclosed lots have finite, batched exterior and cutaway geometry", () => {
+  for (const b of enclosed) {
+    for (const build of [buildExterior, buildInterior]) {
+      const kit = batch();
+      build(kit, b);
+      assert.ok(verify(kit.finish()) > 50, b.type);
+      release(kit.group);
+    }
+    assert.equal(lotVariant(b), lotVariant({ ...b, id: "construction-preview" }));
+  }
+});
+test("decorative gardens and pond wildlife yield to new lots", () => {
+  function landscape(town) {
+    const kit = batch();
+    const ponds = buildLandscape(
+      kit,
+      town,
+      entrancePaths(town).map((path) => path.points),
+    );
+    buildCountryside(kit);
+    const count = verify(kit.finish());
+    assert.ok(kit.group.children.length < count / 10);
+    release(kit.group);
+    return ponds;
+  }
+  const original = landscape(buildings);
+  assert.ok(original.length);
+  const { x, z } = original[0];
+  const expanded = landscape([...buildings, { id: "extra", type: "home", x: x / 23, y: z / 16 }]);
+  assert.ok(!expanded.some((p) => p.x === x && p.z === z));
+});
+test("resident visibility follows the roof at the physical location, including while paused", () => {
+  const home = lot(buildings[0]),
+    p = { id: "a", alive: true, status: "At home", locationId: home.b.id };
+  const m = { x: home.b.x, y: home.b.y, locationId: p.locationId, pose: "idle", route: [] };
+  const state = {
+    people: [p],
+    motion: { a: m },
+    crimeEncounters: [],
+    activitySeconds: 4,
+    hour: 9,
+    running: false,
+  };
+  const kit = batch(true);
+  const draw = () => drawLife(kit, state, [home], () => true);
+  assert.equal(draw().length, 0);
+  home.open = true;
+  assert.equal(draw()[0].p, p);
+  assert.ok(verify(kit.group) > 0);
+  const transforms = kit.group.children.map((m) => m.instanceMatrix.array.slice());
+  draw();
+  assert.deepEqual(
+    kit.group.children.map((m) => m.instanceMatrix.array),
+    transforms,
+  );
+  home.open = false;
+  assert.equal(draw().length, 0);
+  release(kit.group);
+});

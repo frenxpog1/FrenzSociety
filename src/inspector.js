@@ -2,7 +2,7 @@ import { homeStyles, setHomeStyle } from "./home-design.js";
 import { buildings } from './constants.js';
 import { toPixels } from './layout.js';
 import { deskSlots, cafe, roomSize } from './spaces.js';
-import { activityText } from './activities.js';
+import { activityText, residentActivity } from './activities.js';
 
 const descriptions = {
   home: ['HOME', 'Kitchen, living room, and a place to rest.'],
@@ -26,8 +26,8 @@ export function buildingSummary(building, state) {
     const inside = !!point && Math.abs(point.x - center.x) <= w / 2 && Math.abs(point.y - center.y) <= h / 2;
     const leaving = person.locationId !== building.id;
     const positioning = m && Number.isFinite(m.finalX) && Number.isFinite(m.finalY) && Math.hypot(m.x - m.finalX, m.y - m.finalY) > .65;
-    return { person, inside, action: inside ? (leaving ? 'Leaving for ' + (buildings.find(b => b.id === person.locationId)?.name || 'town') : positioning ? 'Getting into position' : activityText(person)) : 'On the way' };
-  }).filter(v => v.inside || v.person.locationId === building.id && v.person.status !== 'On Patrol');
+    return { person, inside, action: inside ? (leaving ? 'Leaving for ' + (buildings.find(b => b.id === person.locationId)?.name || 'town') : positioning ? 'Getting into position' : activityText(person)) : m?.vehicle || m?.waitingBus ? residentActivity(state,person) : 'On the way' };
+  }).filter(v => v.inside || v.person.locationId === building.id && !['On Patrol','Driving the town bus'].includes(v.person.status));
   const assigned = alive.filter(p => building.type === 'home' ? p.homeId === building.id : p.job?.building === building.id);
   const present = visitors.filter(v => v.inside).length;
   const facts = [['Inside now', present], ['On the way', visitors.length - present]];
@@ -48,8 +48,8 @@ export function renderBuildingInspector(state, onSelect) {
   if (!b) return;
   const root = document.querySelector('#buildingDetails');
   if (!root) return;
-  if (displayedBuilding !== b.id || !root.querySelector('.building-visitors')) {
-    displayedBuilding = b.id;
+  if (displayedBuilding !== b || !root.querySelector('.building-visitors')) {
+    displayedBuilding = b;
     root.innerHTML = `<div class="section-heading"><span class="building-category"></span><h2 class="building-name"></h2><p class="building-description"></p></div><div class="home-design-controls" hidden><label>Interior finishes<select aria-label="Interior finishes"></select></label><small>Free sandbox styling · saved with this home</small></div><div class="building-facts"></div><h3>Here &amp; arriving</h3><p class="building-empty">Nobody here right now. Residents will visit as their day unfolds.</p><div class="building-visitors"></div><h3 class="assigned-heading">Assigned here</h3><p class="building-assigned"></p>`;
   }
   const design = root.querySelector('.home-design-controls');

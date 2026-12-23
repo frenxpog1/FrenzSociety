@@ -31,10 +31,11 @@ export function characterAppearance(person) {
   const title = person.job?.title || "";
   const role = title.startsWith("Cook") ? "cook"
     : title.startsWith("Server") ? "server"
-    : title.includes("Police") ? "police" : "resident";
+    : title.includes("Police") ? "police" : title === "Bus Driver" ? "driver" : "resident";
   const uniform = {
     cook: ["#f0eee4", "#c8cfc7", "#46555b"],
     server: ["#638a7f", "#3e6a60", "#364a4f"],
+    driver: ["#297970", "#1a5953", "#2d4356"],
     police: ["#587a91", "#34576e", "#2d4356"],
   }[role] || outfit;
   return {
@@ -63,7 +64,7 @@ function shape(ctx, points, fill) {
   ctx.fillStyle = fill;
   ctx.fill();
 }
-function head(ctx, a, y, facing, time, portrait = false, eyesClosed = false) {
+function head(ctx, a, y, facing, time, portrait = false, eyesClosed = false, mood = null) {
   const side = facing === "east" || facing === "west";
   ctx.save();
   ctx.translate(0, y);
@@ -118,13 +119,29 @@ function head(ctx, a, y, facing, time, portrait = false, eyesClosed = false) {
     if (a.hairstyle === 2) rounded(ctx, -3.8, -1, 1.4, 6.8, .8, a.hair);
     const blink = eyesClosed || !portrait && (time + (a.seed % 101)) % 6.3 < .11;
     const eyeXs = side ? [2] : [-1.45, 1.45];
+    const wide = mood==='scared' || mood==='nervous';
+    const down = wide || mood==='angry' || mood==='sad';
+    const smile = ['happy','excited','relieved'].includes(mood);
     for (const x of eyeXs) {
-      stroke(ctx, [[x - .45, -.6], [x + .4, -.65]], a.hair, .45);
+      const slope = (mood==='angry' ? -.44 : down ? .32 : 0) * Math.sign(x);
+      stroke(ctx, [[x - .5, -.69-slope], [x + .5, -.69+slope]], a.hair, .39);
       if (blink) stroke(ctx, [[x - .35, .35], [x + .35, .35]], "#3e3933", .45);
-      else oval(ctx, x, .35, .28, .38, "#34352f");
+      else if(mood==='excited'||mood==='relieved') stroke(ctx,[[x-.49,.47],[x,.14],[x+.49,.47]],'#402c23',.36);
+      else {
+        if(wide) oval(ctx,x,.33,.68,.81,'#fffaeb');
+        oval(ctx, x, .35, .28, .38, "#34352f");
+      }
+      if(mood==='sad' && x>0) oval(ctx,x+.26,1.45,.25,.45,'#91cce6');
     }
     if (!side) stroke(ctx, [[.15, .8], [.4, 1.8], [-.15, 2]], a.skinShade, .45);
-    stroke(ctx, [[side ? 2.2 : -.65, 2.8], [side ? 2.9 : .7, 2.85]], "#8e5d4d", .42);
+    if (mood==='scared') oval(ctx,0,2.9,.6,.72,'#592e2a');
+    else if (down || smile) {
+      const y = down ? 3 : 2.45;
+      ctx.beginPath();ctx.moveTo(-1.12,y);
+      ctx.quadraticCurveTo(0,down?1.98:4.1,1.12,y);
+      ctx.strokeStyle='#652f27';ctx.lineWidth=.35;ctx.stroke();
+      if(mood==='excited'){ctx.fillStyle='#783329';ctx.fill();}
+    } else stroke(ctx, [[side ? 2.2 : -.65, 2.8], [side ? 2.9 : .7, 2.85]], "#8e5d4d", .42);
     if (a.glasses) {
       for (const x of eyeXs) rounded(ctx, x - 1, -.5, 2.1, 1.7, .55, "#d0e0d315", "#455458", .35);
       if (!side) stroke(ctx, [[-.4, .1], [.4, .1]], "#455458", .35);
@@ -134,8 +151,8 @@ function head(ctx, a, y, facing, time, portrait = false, eyesClosed = false) {
     rounded(ctx, -4, -5, 8, 2.5, .8, "#d5ded6");
     rounded(ctx, -3.6, -8, 7.2, 4.2, 1.4, "#f7f5eb");
     stroke(ctx, [[-1.6, -7], [-1.6, -4.5]], "#dce3db", .5);
-  } else if (a.role === "police") {
-    rounded(ctx, -3.9, -5.5, 7.8, 3, 1.3, "#3f6179");
+  } else if (a.role === "police" || a.role === "driver") {
+    rounded(ctx, -3.9, -5.5, 7.8, 3, 1.3, a.role === "driver" ? "#21665f" : "#3f6179");
     rounded(ctx, side ? 1 : -4, -3, side ? 4.7 : 8, 1, .4, "#2b465b");
     if (facing !== "north") oval(ctx, side ? 2.3 : 0, -4.1, .6, .7, "#d1bc7d");
   }
@@ -331,18 +348,19 @@ export function drawCharacter(ctx, person, x, y, options = {}) {
 }
 
 // Portraits use the same face, hair and uniform as the resident on the map.
-export function drawPortrait(canvas, person) {
+export function drawPortrait(canvas, person, mood = null) {
   const ctx = canvas.getContext("2d"), a = characterAppearance(person);
   canvas.width = 144; canvas.height = 144;
   ctx.clearRect(0, 0, 144, 144);
   const bg = ctx.createLinearGradient(0, 0, 144, 144);
-  bg.addColorStop(0, "#e7eee2"); bg.addColorStop(1, "#cadbd2");
+  const tint = ({scared:'#a7cee4',nervous:'#cad4e6',excited:'#fbc864',happy:'#f9d888',angry:'#e78c70',sad:'#abbfd4',relieved:'#a9d5b8'})[mood];
+  bg.addColorStop(0, tint ? "#fff7db" : "#e7eee2"); bg.addColorStop(1, tint || "#cadbd2");
   rounded(ctx, 0, 0, 144, 144, 24, bg);
   ctx.save(); ctx.translate(72, 119); ctx.scale(6.2, 6.2);
   shape(ctx, [[-8, 6], [-6, -3], [-3, -4], [3, -4], [6, -3], [8, 6]], a.shirt);
   rounded(ctx, -1.2, -6, 2.4, 3.5, .7, a.skinShade);
   stroke(ctx, [[-2.5, -3.8], [0, -2.2], [2.5, -3.8]], "#ecede291", .6);
   if (a.role === "server" || a.role === "cook") rounded(ctx, -3.5, 0, 7, 6, .5, "#d8c9aa");
-  head(ctx, a, -10, "south", 1, true);
+  head(ctx, a, -10, "south", 1, true, false, mood);
   ctx.restore();
 }

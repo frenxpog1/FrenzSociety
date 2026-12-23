@@ -161,13 +161,25 @@ export function getLocalTarget(person, building, occupants) {
       facing: "south",
       pose: "sleeping",
     };
-  if (building.type === "square")
-    return {
-      x: Math.cos(index * 2.4) * 53,
-      y: Math.sin(index * 2.4) * 29 + 13,
-      facing: "south",
-      pose: kind,
+  if (building.type === "square") {
+    // Paired standing places around the fountain, clear of the water and benches.
+    const guests = occupants.filter(p=>!['Driving the town bus','On Patrol'].includes(p.status));
+    const slot = Math.max(0,guests.findIndex(p=>p.id===person.id));
+    const pairs = [[-11,39],[11,39],[-43,13],[-44,-9],[44,-9],[43,13],[-11,-40],[11,-40]];
+    const [x,y] = pairs[slot%8];
+    const ring = 1 + Math.floor(slot/8)*0.26;
+    return {x:x*ring,y:y*ring,facing:'south',pose:kind};
+  }
+  if (building.type === "casino") {
+    // Four real chairs at the card tables. The next visitors use the machines.
+    const seat = occupants.filter(p=>p.alive).findIndex(p=>p.id===person.id);
+    if (seat >= 0 && seat < 4) return {
+      x:[-7,7,-61,61][seat], y:-4, facing:['west','east','east','west'][seat], pose:'sitting',
     };
+    if (seat >= 4 && seat < 10)
+      return {x:[-32,32,-47,47,-62,62][seat-4], y:-29, facing:'north', pose:'idle'};
+    return {x:-50+(seat%6)*18,y:27+Math.floor((seat-10)/6)*11,facing:'north',pose:'idle'};
+  }
   if (building.type === "jail")
     return {
       x: -42 + (index % 3) * 41,

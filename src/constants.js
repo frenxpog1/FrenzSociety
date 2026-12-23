@@ -33,7 +33,9 @@ export const skills = [
 
 export const genders = ["Female", "Male"];
 
+export const busJob = { name: "Bus Driver", building: "town-square", starts: 6, ends: 18, wage: 26, nextPromotion: null, daysToPromote: null };
 export const jobs = [
+  busJob,
   { name: "Cook I", building: "restaurant", starts: 11, ends: 19, wage: 25, nextPromotion: "Cook II", daysToPromote: 7 },
   { name: "Cook II", building: "restaurant", starts: 11, ends: 19, wage: 40, nextPromotion: "Cook III", daysToPromote: 14 },
   { name: "Cook III", building: "restaurant", starts: 11, ends: 19, wage: 60, nextPromotion: null, daysToPromote: null },

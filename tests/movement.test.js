@@ -12,8 +12,8 @@ test('equal pixel distances take the same time in both map axes',()=>{
   const south=fixture([],{x:50,y:50+100/WORLD.height*100});
   advanceMovement(east.s,east.targets,200);advanceMovement(south.s,south.targets,200);
   const start={x:50,y:50};
-  assert.ok(Math.abs(worldDistance(east.m,start)-37)<.001);
-  assert.ok(Math.abs(worldDistance(south.m,start)-37)<.001);
+  assert.ok(Math.abs(worldDistance(east.m,start)-11.6)<.001);
+  assert.ok(Math.abs(worldDistance(south.m,start)-11.6)<.001);
 });
 test('a long frame consumes waypoints without stopping at each corner',()=>{
   const target={x:52,y:52};
@@ -27,7 +27,7 @@ test('arrival requires reaching the station and keeps the final facing',()=>{
   const target={x:50.3,y:50,pose:'typing',facing:'north'};
   const f=fixture([],target);
   assert.equal(advanceMovement(f.s,f.targets,1).has('walker'),false);
-  assert.equal(advanceMovement(f.s,f.targets,100).has('walker'),true);
+  assert.equal(advanceMovement(f.s,f.targets,200).has('walker'),true);
   assert.equal(f.m.stationFacing,'north');
   assert.equal(f.m.pose,'typing');
   assert.equal(f.m.x,target.x);
