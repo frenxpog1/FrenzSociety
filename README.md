@@ -31,19 +31,25 @@ You guide the neighborhood by observing residents, checking how the town is doin
 
 Browser saves are separate for each address. To move a town from a local preview, choose **Settings → Download save** in the old game, then **Settings → Load save** on the live site.
 
+### Take a walk
+
+Choose **Follow** beside the suggested resident to start watching someone in town. The camera lowers as it approaches. **Walking pace** temporarily sets the whole scene to 0.3×. You can switch it off on the follow panel, choose a different speed, or return to the previous view. Following from the resident list keeps a paused game paused.
+
+Open **Profile** to see up to three personal moments from the town journal. Only recorded lines appear. Old moments disappear when they leave the journal. Use **Map → Cinematic** to hide controls and tap the map to bring them back.
+
 ### Catch a moment
 
-Press **Resume** on a restored town. At normal speed an hour takes about 28 seconds of active play. Switching to a hidden tab freezes the simulation. Use normal speed to watch trips and conversations unfold. The hour and day shortcuts skip travel.
+Press **Resume** on a restored town. At normal speed an hour takes about 28 seconds of active play. Switching to a hidden tab freezes the simulation. Use normal speed to watch the day unfold. Use walking pace to study a trip up close. The hour and day shortcuts skip travel.
 
 - Choose **Watch** on a live alert to follow the resident. Once a scene ends, **Read** opens the saved account.
 - Open **Journal → Highlights** to find the latest 60 highlights, including missed alerts. Filter by topic or unread status, expand a conversation or follow someone involved.
 - Enable **Pause on robberies and casino results** in Highlights to stop the clock at a robbery threat or a casino result. Press **Resume** when you're ready.
-- Choose **Map tools → Bus** to follow the driver. Tap a rider's name on the follow card to stay with them when they get off. **Map tools → Casino** takes you to the casino.
+- Choose **Map → Bus** to follow the driver. Tap a rider's name on the follow card to stay with them when they get off. **Map → Casino** takes you to the casino.
 
 ### Your first day
 
 1. **Watch someone work.** Click a living resident on the map or choose one in **Residents**. The camera follows them, and the follow card shows their needs and activity. Open **Profile** for details such as their job, household and relationships.
-2. **Look inside the café.** Use **Map tools → Café**, then select the building to inspect it. Watch orders move from the counter to the kitchen and tables as time passes.
+2. **Look inside the café.** Use **Map → Café**, then select the building to inspect it. Watch orders move from the counter to the kitchen and tables as time passes.
 3. **Pick a town goal.** Open **Town** to see current housing, meal, happiness and friendship goals. The progress changes as residents go through their day.
 4. **Expand the neighborhood.** Open **Build**, choose a home, office, school or church, and select a lot. Green means the lot is clear. Use **Find open lot** for a suggestion, then confirm with **Build here**. Construction is free in the current sandbox. You can also choose **Welcome a neighbor** in the Build panel.
 5. **See what changed.** Let time run or step forward, then inspect a building or open **Journal**. Check who moved in, where people are working, or what happened while you were following someone.

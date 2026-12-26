@@ -2,6 +2,7 @@ import { WORLD, roomSize } from "../spaces.js";
 import { STREETS, buildingBounds, intersects, toPixels } from "../layout.js";
 import { BUS_STOPS } from "../transit.js";
 import { bicycle } from "./vehicles.js";
+import { bough, whorl, spray as leafSpray } from "./foliage.js";
 
 const TAU = Math.PI * 2;
 const iron = "#293e41",
@@ -340,50 +341,72 @@ function cemetery(k, x, z) {
   k.box(x, 5, z - 54, 141, 10, 4, "#a59e8b");
 }
 
-// Each crown has a shaded underside and a warmer, sunlit top. Adjacent trees
-// share a habitat, with a pulse of blossom and early gold on residential lots.
+// Understory, mature leaves, new growth and a few brighter tips.
 const leaves = [
-  ["#365939", "#578143", "#8ea54e"],
-  ["#295943", "#447853", "#739556"],
-  ["#506b41", "#82924f", "#a4b665"],
-  ["#345b4c", "#517d5a", "#679565"],
-  ["#874e43", "#c77567", "#e3a188"],
-  ["#87532d", "#c18739", "#d6aa59"],
-  ["#1f4842", "#295b4b", "#477757"],
-  ["#27453f", "#355f51", "#5d8259"],
+  ["#304e39", "#55774a", "#81994e", "#adc06b"],
+  ["#233f37", "#3f6a50", "#638a5b", "#91ab67"],
+  ["#45583c", "#74844d", "#98a660", "#bcc57b"],
+  ["#2b483f", "#476958", "#6c8e69", "#94ac72"],
+  ["#79493e", "#ad6258", "#d88c79", "#f3bd91"],
+  ["#76412b", "#ae7136", "#cf9441", "#e7b65c"],
+  ["#193d38", "#255449", "#406c59", "#598062"],
+  ["#233e3b", "#345b50", "#4b7362", "#719069"],
 ];
 
 function tree(k, x, z, r, species, far = false) {
-  const [dark, mid, light] = leaves[species];
+  const [dark, mid, light, tips] = leaves[species];
   const lift = r * (0.87 + noise(x, z, 1) * 0.77);
-  const stem = species === 2 ? "#b0a079" : "#79513d";
+  const stem = species === 2 ? "#a69777" : "#624939";
   const yaw = noise(x, z) * TAU;
-  k.cylinder(x, lift * 0.79, z, r * 0.063, r * 0.126, lift * 1.58, stem, 6, yaw);
+  const fir = species >= 6;
+  const lean = (noise(x, z, 31) - 0.5) * (fir ? 0.09 : 0.24);
+  const dx = Math.sin(yaw) * lift * Math.tan(lean), dz = Math.cos(yaw) * lift * Math.tan(lean);
+  k.cylinder(x + dx * .7, lift * .7, z + dz * .7, r * .05, r * .1, lift * 1.4 / Math.cos(lean), stem, 6, yaw, lean);
   if (!far) k.shade(x, z, r * 1.4, r * 1.4, 0.25);
-  if (species >= 6) {
-    // Three skirts with overlapping tips keep firs dense even from street level.
-    const h = lift * 0.57;
-    k.cylinder(x, h + r * 0.6, z, 0, r, r * 1.8, dark, 8, yaw);
-    k.cylinder(x, h + r * 1.2, z, 0, r * 0.84, r * 1.82, mid, 8, yaw + 0.35);
-    k.cylinder(x, h + r * 1.89, z, 0, r * 0.59, r * 1.65, light, 8, yaw);
+  if (fir) {
+    // Rotate successive branch whorls so gaps admit light to the lower needles.
+    const count = far ? 2 : 5;
+    const rise = r * (2.38 + .53 * noise(z, x, 6));
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const width = r * (1 - t * (far ? .38 : .61)) * (.92 + .12 * noise(x, z, i + 3));
+      const h = lift * .57 + rise * t * (far ? .4 : .69);
+      const tint = i === 0 ? dark : t < .72 ? mid : species === 7 && !far && i === 4 ? tips : light;
+      k.model(whorl, x + dx * (.6 + t), h, z + dz * (.6 + t), width,
+        rise * (far ? .62 : .44 - t * .12), width * .91, tint, yaw + i * 2.4, lean);
+    }
     return;
   }
+  const u = x + dx, v = z + dz;
   if (far) {
-    k.ball(x, lift + r * 0.37, z, r, r * 0.87, r, dark);
-    k.ball(x + r * 0.15, lift + r * 0.85, z, r * 0.85, r * 0.92, r * 0.8, mid);
+    k.model(bough, u, lift + r * .5, v, r, r * 1.14, r * .94, mid, yaw, lean);
     return;
   }
-  k.ball(x, lift, z, r * 0.74, r * 0.69, r * 0.77, dark);
-  for (let i = 0; i < 4; i++) {
-    const a = yaw + i * 1.57 + noise(x, z, i + 10) * 0.37;
-    const spread = 0.37 + 0.25 * noise(x, z, i + 22);
-    const u = x + Math.sin(a) * r * spread,
-      v = z + Math.cos(a) * r * spread;
-    const radius = r * (0.49 + noise(x, z, i + 3) * 0.27);
-    if (i % 2 === 0) k.beam(x, lift * 0.46, z, u, lift * 1.04, v, r * 0.102, stem);
-    k.ball(u, lift + r * (0.16 + 0.14 * i), v, radius, r * 0.71, radius, i === 3 ? light : mid);
+  const slender = species === 2 || species === 3;
+  const span = r * (slender ? .78 : 1) * (.91 + noise(z, x, 34) * .13);
+  const height = r * (slender ? 1.12 : .83) * (.9 + .22 * noise(z, x, 41));
+  k.model(bough, u, lift, v, span * .75, height * .69, span * .74, dark, yaw);
+  // Trace forks into offset branch tips. The first branches spread low and
+  // wide, while the final two fold over the crown, leaving an uneven skyline.
+  for (let i = 0; i < 7; i++) {
+    const a = yaw + i * 2.4 + noise(x, z, i + 10) * .34;
+    const spread = span * (.44 + .25 * noise(x, z, i + 22)) * (i < 5 ? 1 : .45);
+    const bx = u + Math.sin(a) * spread, bz = v + Math.cos(a) * spread;
+    const by = lift + height * (i * .16 + noise(x, z, i + 8) * .2);
+    const radius = span * (.49 + noise(x, z, i + 3) * .19);
+    const depth = height * (.48 + noise(z, x, i + 4) * .22);
+    if (i < 4) k.beam(x + dx * .5, lift * .5, z + dz * .5, bx, by, bz, r * .083, stem);
+    const sunward = Math.cos(a) - Math.sin(a) > .4;
+    const tint = i >= 5 || (i > 1 && sunward) ? light : mid;
+    k.model(bough, bx, by, bz, radius, depth, radius * .87, tint, a, -.19, lean);
+    // Short, individually angled sprays break up the silhouette at street scale.
+    for (const side of [-1, 1]) {
+      const angle = a + side * .58;
+      k.model(leafSpray, bx + radius * .6 * Math.sin(angle), by + depth * (side > 0 ? .34 : .58),
+        bz + radius * .6 * Math.cos(angle), radius * .45, depth * .36, radius * .59,
+        sunward && side < 0 ? tips : tint, angle, -.13, side * .18);
+    }
   }
-  k.ball(x + Math.cos(yaw) * r * 0.22, lift + r * 0.84, z, r * 0.68, r * 0.72, r * 0.65, light);
 }
 
 function streetscape(k, parcel) {

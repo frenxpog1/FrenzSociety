@@ -423,3 +423,38 @@ test('hidden and paused time preserve the remaining commute and bus on an explic
   assert.equal(state.hourProgress,0);
   assert.equal(state.motion['person-9'].vehicle,'bus');
 });
+
+test('a map tap restores controls after entering cinematic view on touch screens', () => {
+  get('#restart').click();
+  get('#confirmNewTown').click();
+  get('#cinematic').click();
+  assert.equal(state.cinematic,true);
+  const canvas = get('#townMap').children[0];
+  const tap = {clientX:124, clientY:155, pointerId:91};
+  canvas.listeners.pointerdown(tap);
+  canvas.listeners.pointerup(tap);
+  assert.equal(state.cinematic,false);
+  assert.equal(state.followId,null);
+});
+
+test('the featured resident plays at walking pace and returning preserves the town speed', () => {
+  state.running=false;
+  state.speed=3;
+  drawWorld(71000);
+  const watch = get('#watchStreet');
+  assert.ok(watch.dataset.person);
+  watch.click();
+  drawWorld(71016);
+  assert.equal(state.running,true);
+  assert.equal(state.followId,watch.dataset.person);
+  assert.equal(get('#currentSpeed').textContent,'0.3×');
+  get('#walkPace').click();
+  drawWorld(71032);
+  assert.equal(get('#currentSpeed').textContent,'3×');
+  get('#walkPace').click();
+  get('#returnView').click();
+  drawWorld(71048);
+  assert.equal(state.followId,null);
+  assert.equal(state.speed,3);
+  assert.equal(get('#currentSpeed').textContent,'3×');
+});

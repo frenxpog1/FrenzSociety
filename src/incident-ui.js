@@ -82,7 +82,7 @@ export function incidentUI(state, selectPerson) {
       alert.replaceChildren(...(main ? [card(main,true)] : []));
     }
     const blocked = state.cinematic || state.buildMode || !get("eventModal").hidden || !get("friendModal").hidden;
-    alert.hidden = !main || !!blocked || !get("drawer").hidden;
+    alert.hidden = !main || !!state.followId || !!blocked || !get("drawer").hidden;
     layer.hidden = !!blocked || !entries.length;
     if (!blocked) for (const {c,button} of markers) {
       const q = incidentPoint(c);

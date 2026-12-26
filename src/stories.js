@@ -1,6 +1,6 @@
 import { incidentUI } from "./incident-ui.js";
 import { highlights } from "./ledger.js";
-import { drawPortrait } from './characters.js';
+import { drawResidentPortrait as drawPortrait } from './diorama/portrait.js';
 import { reactionFor } from './moments.js';
 import { speakerFor, feelings } from './dialogue.js';
 import { residentActivity } from './activities.js';
@@ -296,7 +296,7 @@ export function initStories(state, selectPerson, notify) {
           const mood = reactionFor(state,p.id)?.mood || speakerFor(state,p.id)?.mood || '';
           if (avatar && avatar.dataset.mood!==mood) {
             avatar.dataset.mood = mood;
-            drawPortrait(avatar,p,mood);
+            if (avatar.clientWidth) drawPortrait(avatar,p,mood);
           }
         }
       });

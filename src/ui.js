@@ -2,6 +2,7 @@ import {
   refitInspection, zoomWorld, resetCamera, toggleLabels, toggleInteriors,
   focusBuilding, stopFollowing, cancelConstruction, returnView
 } from "./world.js";
+import { viewSpeed } from "./observation.js";
 import { renderCatalog } from "./diorama/catalog.js";
 
 const $ = selector => document.querySelector(selector);
@@ -28,7 +29,8 @@ export function openPanel(name) {
   $("#closeDrawer").focus({preventScroll:true});
 }
 
-export function exitCinema() {
+export function exitCinema(state) {
+  state.cinematic = false;
   document.body?.classList.remove("cinematic");
 }
 export function initUI(state) {
@@ -148,9 +150,9 @@ export function initUI(state) {
     toggle.title = state.running ? "Pause (Space)" : "Resume (Space)";
     toggle.setAttribute("aria-label",state.running ? "Pause" : "Resume");
     $("#runStatus").textContent = state.running ? "Running" : "Paused";
-    $("#currentSpeed").textContent = state.speed + "×";
+    $("#currentSpeed").textContent = viewSpeed(state) + "×";
     document.querySelectorAll("[data-speed]").forEach(button=>
-      button.setAttribute("aria-pressed",String(Number(button.dataset.speed)===state.speed)));
+      button.setAttribute("aria-pressed",String(Number(button.dataset.speed)===viewSpeed(state))));
   }
   speed.addEventListener("change",()=>queueMicrotask(update));
   new MutationObserver(update).observe($("#toggleRun"),{childList:true});
