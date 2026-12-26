@@ -30,13 +30,27 @@ function brushTile() {
   return texture;
 }
 
-export function paintTown(exterior, interior, figures, glass, unlit) {
-  const night = {value:0}, focus = {value:new Vector3()}, mask = {value:brushTile()};
+// Share the two camera targets across every foreground material. Clear the
+// second opening on the first frame back in solo Follow, including on pause.
+export function createSightlines() {
+  const focus = {value:new Vector3()}, partner = {value:new Vector3()};
+  function setFocus(point, other, scale) {
+    const close = point && scale > 2;
+    focus.value.set(point?.x ?? 0, point?.y ?? 0, close ? 1 : 0);
+    partner.value.set(other?.x ?? 0, other?.y ?? 0, close && other ? 1 : 0);
+  }
+  return {focus, partner, setFocus};
+}
+
+export function paintTown(exterior, interior, figures, glass, unlit, lamp) {
+  const {focus, partner, setFocus} = createSightlines();
+  const night = {value:0}, mask = {value:brushTile()};
   // Modify the bundled Lambert shader without an extra full-screen pass.
-  // Leave glass, text, the picking overlay and the Canvas fallback untouched.
+  // Leave text, the picking overlay and the Canvas fallback untouched.
   function wash(shader) {
     shader.uniforms.townMask = mask;
     shader.uniforms.streetFocus = focus;
+    shader.uniforms.chatFocus = partner;
     shader.vertexShader = 'varying vec3 townPoint;\n' + shader.vertexShader.replace(
       '#include <project_vertex>', `
         #include <project_vertex>
@@ -46,7 +60,16 @@ export function paintTown(exterior, interior, figures, glass, unlit) {
         #endif
         townPoint = (modelMatrix * localPoint).xyz;
       `);
-    shader.fragmentShader = 'varying vec3 townPoint; uniform sampler2D townMask; uniform vec3 streetFocus;\n' +
+    shader.fragmentShader = `
+      varying vec3 townPoint;
+      uniform sampler2D townMask;
+      uniform vec3 streetFocus;
+      uniform vec3 chatFocus;
+      float sightlineEdge(vec2 target) {
+        vec3 delta = mat3(viewMatrix) * (townPoint - vec3(target.x, 10., target.y));
+        return delta.z > 4. ? length(delta.xy * vec2(.115,.071)) : 2.;
+      }
+    ` +
       shader.fragmentShader.replace('#include <color_fragment>', `
         #include <color_fragment>
         vec2 page = townPoint.xz + vec2(.39,-1.06) * townPoint.y;
@@ -56,17 +79,20 @@ export function paintTown(exterior, interior, figures, glass, unlit) {
         // Fade only the foreground. Use the same coverage for every layer
         // at a pixel so a crowded shuttle fades as a single silhouette.
         if (streetFocus.z > .5 && townPoint.y > 2.2) {
-          vec3 delta = mat3(viewMatrix) * (townPoint - vec3(streetFocus.x, 10., streetFocus.y));
-          float edge = length(delta.xy * vec2(.115,.071));
-          if (delta.z > 4. && edge < 1.32) {
-            float cover = .065 + .935 * smoothstep(.66,1.32,edge);
+          float edge = sightlineEdge(streetFocus.xy);
+          // Two separate silhouettes keep scenery between speakers intact.
+          if (chatFocus.z > .5) edge = min(edge, sightlineEdge(chatFocus.xy));
+          if (edge < 1.32) {
+            // Keep the lamppost grain off faces and gesturing hands.
+            float cover = chatFocus.z > .5 ? smoothstep(.84,1.32,edge)
+                                            : .065 + .935 * smoothstep(.66,1.32,edge);
             float grain = fract(52.982 * fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
-            if (grain > cover) discard;
+            if (grain >= cover) discard;
           }
         }
       `);
   }
-  exterior.onBeforeCompile = interior.onBeforeCompile = glass.onBeforeCompile = unlit.onBeforeCompile = wash;
+  for (const material of [exterior, interior, glass, unlit, lamp]) material.onBeforeCompile = wash;
   figures.onBeforeCompile = shader => {
     shader.uniforms.dusk = night;
     shader.fragmentShader = 'uniform float dusk;\n' + shader.fragmentShader.replace(
@@ -76,5 +102,5 @@ export function paintTown(exterior, interior, figures, glass, unlit) {
         #include <opaque_fragment>
       `);
   };
-  return {night, focus};
+  return {night, setFocus};
 }

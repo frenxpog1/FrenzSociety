@@ -1,3 +1,5 @@
+import { groundMarkers } from "../src/diorama/selection.js";
+
 // Moonrise is a self-contained practice build. Keep its offline copy portable.
 // Fail on bundle drift instead of shipping partial instructions about saves.
 export function hostedPractice(scene) {
@@ -5,6 +7,17 @@ export function hostedPractice(scene) {
     if (scene.split(marker).length !== 2) throw new Error('Expected one Moonrise marker: ' + marker);
     scene = scene.replace(marker, () => replacement);
   }
+  // Use Moonrise's own Three instance and pedestrian room lookup. Riders
+  // have seat anchors instead of a floor. Fail closed if the bundle changes.
+  replaceOnce('d.push({p:m,m:g,x:y,z:b})', 'd.push({p:m,m:g,x:y,z:b,floor:x?1.55:1.05})');
+  replaceOnce('function z({state:L,buildings:j,focused:W,',
+    `const placeMarkers=(${groundMarkers})(r,{RingGeometry:Pu,MeshBasicMaterial:ni,Mesh:un,Color:je});
+    function z({state:L,buildings:j,focused:W,hoveredPerson:markerHover,`);
+  replaceOnce('located:rh,scale:Ne', 'located:rh,hoveredPerson:Wa,scale:Ne');
+  replaceOnce('L.people.length,L.followId,Q]', 'L.people.length,L.followId,Q,markerHover,L.cinematic]');
+  replaceOnce('o.render(r,s),D}function E(', 'placeMarkers(D,L,Q,markerHover),o.render(r,s),D}function E(');
+  replaceOnce('t.beginPath(),t.ellipse(S.x,S.y,8*p,4.8*p,0,0,2*Math.PI),t.strokeStyle="#fff1b4",t.lineWidth=2.2,t.stroke();', '');
+
   const map = '<div class="map-index">';
   replaceOnce(map, map + '<a href="town.html" style="display:inline-block;padding:8px 0;color:var(--brass)">Open my town</a>');
   replaceOnce('</head>', `<style>

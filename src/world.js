@@ -2,6 +2,7 @@ import { streetSubject, viewSpeed, followStep } from "./observation.js";
 import { drawResidentPortrait } from "./diorama/portrait.js";
 import { storyBubbles } from './bubbles.js';
 import { reactionFor } from './moments.js';
+import { conversationPose } from "./conversation-pose.js";
 import { feelings, speakerFor } from './dialogue.js';
 import { miniMap } from "./diorama/minimap.js";
 import { createScene } from "./diorama/scene.js";
@@ -750,6 +751,7 @@ export function drawWorld(frameAt) {
   const elapsed = Math.max(0,Math.min(100, frameAt - lastDrawAt || 16));
   lastDrawAt = frameAt;
   fly(frameAt);
+  let conversationPartner = null;
   if (state.followId) {
     const person = state.people.find((p) => p.id === state.followId && p.alive),
       m = state.motion[state.followId];
@@ -759,6 +761,15 @@ export function drawWorld(frameAt) {
       const drawer = document.querySelector("#drawer");
       const sheet = width <= 540 || (width <= 700 && height > 540);
       const bounds = !drawer.hidden && !state.cinematic ? drawer.getBoundingClientRect() : null;
+      // Hold the same two-shot through both turns. Limit the shift so a
+      // distant partner can never pull the followed resident out of view.
+      const chat = state.activeChat && conversationPose(state, person);
+      if (chat && !bounds && !state.cinematic) {
+        conversationPartner = toPixels(state.motion[chat.partnerId]);
+        const other = offset(conversationPartner.x, conversationPartner.y, 10);
+        dest.x += clamp((other.x - dest.x) / 2, -width * .34 / scale, width * .34 / scale);
+        dest.y += clamp((other.y - dest.y) / 2, -height * .14 / scale, height * .14 / scale);
+      }
       const dx = -dest.x * scale - camera.x - (!sheet && bounds ? bounds.width / 2 : 0),
         dy = -dest.y * scale - camera.y - (sheet && bounds ? bounds.height / 2 - 25 : !state.cinematic && sheet ? Math.min(65, height * .1) : 0);
       const snap = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -788,9 +799,11 @@ export function drawWorld(frameAt) {
       state,
       buildings,
       focused: focusedBuilding,
+      conversationPartner,
       interiors,
       facade,
       located,
+      hoveredPerson,
       scale,
       center: atScreen(width / 2, height / 2),
       width,
@@ -805,7 +818,6 @@ export function drawWorld(frameAt) {
       people: visiblePeople,
       labels,
       hovered,
-      hoveredPerson,
       screen,
     });
   } else drawFlat(frameAt);
@@ -941,12 +953,6 @@ function drawFlat(frameAt) {
     paintFurnitureUntil(y);
     const selected = p.id === state.selectedId;
     const inside = buildings.find((b) => b.id === p.locationId);
-    if (pose === "talking" && !moving) {
-      const partner = residents.find(
-        (r) => r.person.id !== p.id && r.pose === "talking" && Math.hypot(r.x - x, r.y - y) < 55,
-      );
-      if (partner) resident.facing = partner.x > x ? "east" : "west";
-    }
     if (!interiors && inside && atStation && !combat && !["square", "graveyard"].includes(inside.type))
       continue;
     visiblePeople.push({p,m,x,z:y});
@@ -955,7 +961,10 @@ function drawFlat(frameAt) {
         state.people.filter(r=>state.motion[r.id]?.vehicle==='passenger') : undefined);
       continue;
     }
+    const chat = state.activeChat && !combat && !moving && atStation && (pose === "idle" || pose === "talking" || pose === "sitting")
+      ? conversationPose(state, p) : null;
     drawCharacter(ctx, p, x, y, {
+      chat,
       selected,
       moving,
       gaitPhase: m.gaitPhase,
@@ -965,10 +974,10 @@ function drawFlat(frameAt) {
       weapon: combat?.weapon,
       firing: combat?.encounter.shotBy === p.id && shotPulse(combat.encounter),
       pose,
-      facing: resident.facing,
+      facing: chat && pose !== "sitting" ? chat.facing : facing,
       time: state.activitySeconds || 0,
     });
-    if ((selected || p.id === hoveredPerson) && !speakerFor(state,p.id)?.speaking && !reactionFor(state,p.id)) {
+    if ((selected || p.id === hoveredPerson) && !speakerFor(state,p.id) && !reactionFor(state,p.id)) {
       const text = selected ? `${p.name} · ${residentActivity(state, p)}` : residentActivity(state, p);
       const headTop = characterBounds(p, pose).top - 5 - (combat ? 25 : 0);
       tags.push({ text, x, y: y + headTop, selected });

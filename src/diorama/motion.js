@@ -124,7 +124,10 @@ export function bodyPose({ m, phase = 0, time, seed, angle, moving, running,
   const idle = !travel && !still;
   const glance = idle && !chat && !seated && (pose === "idle" || m.waitingBus)
     ? accent(t / (5.8 + seed % 4)) * Math.sin(.51 * t + seed % 7) : 0;
-  const beat = chat && !still ? accent(t * (chat.speaking ? .76 : .48)) : 0;
+  const beat = idle && chat ? chat.beat : 0;
+  // Keep shoes and knees aligned with the chair. Split the turn between
+  // the upper spine and neck, stopping short of a look directly behind.
+  const turn = seated && chat ? clamp(arc(chat.angle - angle), -1.35, 1.35) : 0;
   const resting = (seed & 1) ? 1 : -1;
   const lean = travel ? (running ? .21 : .38) * shift
     : idle && !seated ? (m.waitingBus ? .42 : .23) * Math.tanh(1.6 * Math.sin(t * .86)) : 0;
@@ -135,10 +138,10 @@ export function bodyPose({ m, phase = 0, time, seed, angle, moving, running,
     : .29 + .93 * (1 - shift ** 4);
   const breath = still ? 0 : inhale * (travel ? .035 : .09);
   const twist = travel ? (running ? .17 : .115) * swing + .22 * look
-    : idle ? .11 * glance + .056 * resting * beat + .02 * inhale : 0;
+    : idle ? .35 * turn + .11 * glance + .056 * resting * beat + .02 * inhale : 0;
   const pitch = travel ? (running ? .205 : .054) + .017 * Math.sin(cycle * 2)
     : idle ? (mood === "sad" ? .09 : .017) + .026 * beat - .011 * inhale : 0;
-  const headYaw = travel ? .92 * look - .77 * twist : .43 * glance - .4 * twist;
+  const headYaw = travel ? .92 * look - .77 * twist : .79 * turn + .43 * glance - .4 * twist;
   const headPitch = -.64 * pitch + (idle && mood === "sad" ? .21 : 0)
     + beat * (chat?.speaking ? .115 : .19);
   const nod = -.1 * beat;
@@ -155,7 +158,8 @@ export function bodyPose({ m, phase = 0, time, seed, angle, moving, running,
         z: (running ? 1.43 : .33) + reach * drive,
       };
     }
-    const voice = chat?.speaking && !still ? (side === resting ? 1 : .33) * (.44 + .56 * beat) : 0;
+    const voice = chat?.speaking && side === resting ? beat : 0;
+    if (seated && chat) return { x: 2.52 + .81 * voice, y: -4.56 + 3 * voice, z: 2.85 + 1.4 * voice };
     const sway = still ? 0 : Math.sin(t * 1.14 + side) * .105;
     return { x: 2.91 + .67 * voice + sway, y: -6.38 + 4.76 * voice, z: .41 + 3.63 * voice - sway };
   }

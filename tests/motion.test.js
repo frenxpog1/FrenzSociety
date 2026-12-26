@@ -105,8 +105,8 @@ test("arms counter the leading leg, stay jointed and show a distinct speaking ha
     assert.ok(moving.arm(1).z < moving.arm(-1).z);
   }
   const idle = pose({ moving: false });
-  const speaker = pose({ moving: false, chat: { speaking: true } });
-  assert.ok(speaker.arm(1).y > speaker.arm(-1).y && speaker.arm(-1).y > idle.arm(-1).y);
+  const speaker = pose({ moving: false, chat: { speaking: true, beat: 1 } });
+  assert.ok(speaker.arm(1).y > speaker.arm(-1).y && speaker.arm(-1).y === idle.arm(-1).y);
   assert.notEqual(idle.breath, pose({ moving: false, time: 2 }).breath);
   for (const posture of [{ seated: true }, { ride: true }, { prone: true }]) {
     const still = pose(posture);

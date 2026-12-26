@@ -80,11 +80,6 @@ export function drawOverlay(
     }
     const watching = p.id === state.followId || p.id === located;
     if (watching || hoveredPerson === p.id) {
-      ctx.beginPath();
-      ctx.ellipse(spot.x, spot.y, 8 * scale, 4.8 * scale, 0, 0, 2 * Math.PI);
-      ctx.strokeStyle = "#fff1b4";
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
       const head = screen(x, z, 24 + rideHeight);
       if (!speakerFor(state,p.id) && !reactionFor(state,p.id) && !m.waitingBus &&
           (m.vehicle!=='bus' || watching))

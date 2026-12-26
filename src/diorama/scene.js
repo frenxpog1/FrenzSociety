@@ -5,6 +5,7 @@ import { buildExterior, lotVariant } from "./buildings.js";
 import { buildInterior } from "./interiors.js";
 import { buildLandscape } from "./landscape.js";
 import { terrain, buildPaths } from "./terrain.js";
+import { groundMarkers } from "./selection.js";
 import { drawLife } from "./life.js";
 import { paintTown } from "./pigment.js";
 import { pitch, yaw, project, viewPitch } from "./projection.js";
@@ -60,6 +61,7 @@ export function createScene(container, fallback) {
 
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 5, 12000);
+  const placeMarkers = groundMarkers(scene, T);
   scene.fog = new T.Fog("#ffedc7", 5660, 7380);
   const sun = new T.DirectionalLight(0xffefd2, 2);
   const sky = new T.HemisphereLight(0xfffcf4, 0xe4ccb5, 1.86);
@@ -106,7 +108,7 @@ export function createScene(container, fallback) {
     people = [];
   const previewMat = new T.MeshLambertMaterial({ transparent: true, opacity: 0.69, depthWrite: false });
   const indoor = { ...materials, paint: materials.paint.clone() };
-  const pigment = paintTown(materials.paint, indoor.paint, figures, materials.glass, materials.unlit);
+  const pigment = paintTown(materials.paint, indoor.paint, figures, materials.glass, materials.unlit, materials.lamp);
   const model = (b, inside = false, ghost = false) => {
     const k = makeKit(
       ghost ? { ...materials, paint: previewMat, glass: previewMat, lamp: previewMat } : inside ? indoor : materials,
@@ -217,6 +219,8 @@ export function createScene(container, fallback) {
     interiors,
     facade,
     located,
+    hoveredPerson,
+    conversationPartner,
     scale,
     center,
     width,
@@ -237,7 +241,8 @@ export function createScene(container, fallback) {
       scale,
       center.x,
       center.y,
-      state.people.length, state.followId, located,
+      state.people.length, state.followId, located, hoveredPerson, state.cinematic,
+      conversationPartner?.x, conversationPartner?.y,
     ].join("/");
     // Importing a different paused town can keep the time, population and
     // camera identical but replace every resident position and lit window.
@@ -265,7 +270,7 @@ export function createScene(container, fallback) {
     // Ease distant roofs into the sky colour. Keep the action plane crisp.
     scene.fog.near = 5200 + 62 / scale;
     scene.fog.far = 5200 + Math.max(260, 1760 / scale);
-    pigment.focus.value.set(point?.x ?? 0, point?.y ?? 0, point && scale > 2 ? 1 : 0);
+    pigment.setFocus(point, conversationPartner, scale);
     camera.lookAt(center.x, 0, center.y);
     camera.updateProjectionMatrix();
     const rooms = [...lots.values()];
@@ -281,6 +286,7 @@ export function createScene(container, fallback) {
       scale,
       traffic,
     );
+    placeMarkers(people, state, located, hoveredPerson);
     renderer.render(scene, camera);
     return people;
   }
