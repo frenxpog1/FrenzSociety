@@ -25,3 +25,9 @@ test('build stops if a required Moonrise insertion point moves or is duplicated'
   assert.throws(() => hostedPractice(source.replace('</head>', '')), /Moonrise marker/);
   assert.throws(() => hostedPractice(source + '</body>'), /Moonrise marker/);
 });
+
+test('club downloads are distinguishable from regular Willow Creek saves', () => {
+  assert.ok(hosted.includes('Moonrise-Practice-Day-'));
+  assert.ok(hosted.includes('Download practice copy'));
+  assert.ok(hosted.includes('The regular town cannot load the club.'));
+});

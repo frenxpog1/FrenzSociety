@@ -85,10 +85,12 @@ export function hostedPractice(scene) {
     })();
   </script></body>`);
 
+  replaceOnce('>Download save</button', '>Download practice copy</button');
+  replaceOnce('Willow-Creek-Day-', 'Moonrise-Practice-Day-');
   replaceOnce('>Load save</button>', '>Open temporary copy</button>');
   replaceOnce('Reloading starts another town. Download a save to keep this one.',
-    'Opening a copy replaces this practice session. Autosave is off. Download a save to keep your changes.');
-  replaceOnce('Town save downloaded. Use Load save to restore it.', 'Copy downloaded. Use Open temporary copy to revisit it.');
+    'Opening a copy replaces this practice session. Download a copy to keep your changes. Reopen Moonrise copies here. The regular town cannot load the club.');
+  replaceOnce('Town save downloaded. Use Load save to restore it.', 'Practice copy downloaded. Reopen it here at Moonrise.');
   replaceOnce('Town loaded. Time is paused.', 'Temporary copy opened. Time is paused. Autosave is off.');
   return scene;
 }
