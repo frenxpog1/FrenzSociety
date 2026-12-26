@@ -27,9 +27,11 @@ You guide the neighborhood by observing residents, checking how the town is doin
 
 ### Start the game
 
-[Play Willow Creek online](https://frenzsociety.vercel.app/) or double-click **Play Willow Creek.command** on macOS. Both open the same game in your browser. No installation or local server is needed. For devices without WebGL, use the [2D view](https://frenzsociety.vercel.app/?view=2d).
+[Play Moonrise](https://frenzsociety.vercel.app/) or double-click **Play Willow Creek.command** on macOS. The terrace opens at 20:00 in a practice town. Select a dancer and choose **Change move**. Reloading restarts the party and leaves your saved town untouched.
 
-Browser saves are separate for each address. To move a town from a local preview, choose **Settings → Download save** in the old game, then **Settings → Load save** on the live site.
+To continue your game, choose **Map → Open saved town** or [open Willow Creek](https://frenzsociety.vercel.app/town.html) directly. A [2D view](https://frenzsociety.vercel.app/town.html?view=2d) is available too.
+
+Saves are kept in the browser on the site where you played. To move a town from a local preview, choose **Settings → Download save** in the old game, then **Settings → Load save** on the live site.
 
 [Try a practice town](https://frenzsociety.vercel.app/?demo=1) to explore without touching your saved town. Practice sessions start over on reload.
 

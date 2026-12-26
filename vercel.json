@@ -1,4 +1,44 @@
 {
   "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "demo",
+          "value": "1"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "scene",
+          "value": "party"
+        }
+      ],
+      "destination": "/town.html",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "view",
+          "value": "2d"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "scene",
+          "value": "party"
+        }
+      ],
+      "destination": "/town.html",
+      "permanent": false
+    }
+  ]
 }

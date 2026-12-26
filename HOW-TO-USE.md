@@ -6,7 +6,7 @@ Your simulator is now **fully modular** with clean separation of concerns!
 
 ## 🚀 Quick Start
 
-[Play Willow Creek online](https://frenzsociety.vercel.app/) or double-click **Play Willow Creek.command** on macOS. Both options open the hosted game without starting a local server.
+[Play Moonrise](https://frenzsociety.vercel.app/) or double-click **Play Willow Creek.command** on macOS. This practice scene restarts on reload. Choose **Map → Open saved town** to [continue your regular Willow Creek game](https://frenzsociety.vercel.app/town.html).
 
 ### Optional local development
 
