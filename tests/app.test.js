@@ -489,3 +489,40 @@ test('the 2D activity tag paints after the night lighting and stays readable by 
     delete ctx.createRadialGradient;
   }
 });
+
+test("following a chat holds both residents in frame without a listener tag under the reply", async () => {
+  const { followResident, cameraFrame } = await import("../src/world.js");
+  get("#restart").click();
+  get("#confirmNewTown").click();
+  get("#closeDrawer").click();
+  const [a,b] = state.people;
+  for (const [p,x] of [[a,48],[b,52]]) {
+    p.locationId = "town-square";
+    state.motion[p.id] = {x, y:50, locationId:p.locationId, pose:"idle", stationFacing:"south"};
+  }
+  state.selectedId = a.id;
+  state.running = false;
+  state.activitySeconds = 1;
+  state.activeChat = {personId:a.id, otherId:b.id, startedAt:0, mood:"happy",
+    lines:[{text:"Did you save me a seat?"},{text:"By the window, like always."}]};
+  followResident(a.id);
+  const ctx = get("#townMap").children[0].getContext("2d"), labels = [];
+  ctx.fillText = value => labels.push(value);
+  try {
+    const settle = start => {
+      for (let i=0; i<10; i++) drawWorld(start + 100*i);
+      return cameraFrame().x;
+    };
+    assert.ok(Math.abs(settle(130000) - 1150) < .1);
+    state.activitySeconds = 4;
+    labels.length = 0;
+    assert.ok(Math.abs(settle(131000) - 1150) < .1);
+    assert.ok(labels.includes(state.activeChat.lines[1].text));
+    assert.ok(!labels.some(text => text.startsWith(a.name + " · Listening")));
+    state.activeChat = null;
+    assert.ok(Math.abs(settle(132000) - 48*23) < .1);
+    assert.equal(state.followId,a.id);
+  } finally {
+    delete ctx.fillText;
+  }
+});
