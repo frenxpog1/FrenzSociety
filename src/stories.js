@@ -90,13 +90,18 @@ export function initStories(state, selectPerson, notify) {
   el('dismissStory').addEventListener('click',()=>{
     if (current) read(current);
   });
-  el('readStories').addEventListener('click',()=>{
-    for (const m of state.moments) m.read = true;
-    dismiss();
-    backlog = [];
-    dirty = true;
+  const bulk = el('readStories');
+  function matchesFilter(m) {
+    return !filter.value || filter.value==='all' ||
+      (filter.value==='unread' ? !m.read : m.kind===filter.value);
+  }
+  bulk.addEventListener('click',()=>{
+    for (const m of highlights(state)) {
+      if (!m.read && matchesFilter(m)) read(m);
+    }
+    backlog = backlog.filter(m=>!m.read);
   });
-  filter.addEventListener('change',()=>{dirty = true;});
+  filter.addEventListener('change',refreshList);
   function showStory(m) {
     filter.value = 'all';
     showTab('stories');
@@ -183,8 +188,12 @@ export function initStories(state, selectPerson, notify) {
   // Reuse existing cards so expanding a transcript or reading an older page
   // is undisturbed when a new entry arrives.
   function refreshList() {
-    const entries = highlights(state).filter(m=>!filter.value || filter.value==='all' ||
-      (filter.value==='unread' ? !m.read : m.kind===filter.value));
+    const entries = highlights(state).filter(matchesFilter);
+    const count = entries.filter(m=>!m.read).length;
+    bulk.disabled = count===0;
+    set(bulk,count ? 'Mark '+count+' read' : 'Mark read');
+    const scope = filter.selectedOptions?.[0]?.textContent || 'Highlights';
+    bulk.setAttribute('aria-label',bulk.textContent+' in '+scope);
     const kept = new Map(Array.from(list.children).map(n=>[n.dataset.story,n]));
     const rows = entries.map(m=>{
       const node = kept.get(m.id);
@@ -204,7 +213,9 @@ export function initStories(state, selectPerson, notify) {
     else {
       list.replaceChildren();
       part(list,'p',filter.value==='unread' ? 'You’re all caught up.' :
-        'Nothing here yet. Let the town run to see what happens.', 'story-empty');
+        state.moments.some(m=>!m.read && m.outcome!=='threat')
+          ? 'No entries here. Choose Unread only to see other stories.'
+          : 'Nothing here yet. Let the town run to see what happens.', 'story-empty');
     }
   }
   function showPulse(m, now) {
@@ -240,7 +251,7 @@ export function initStories(state, selectPerson, notify) {
         el('toggleRun').click();
         incidents.explainPause(fresh, result);
       }
-      backlog = [...fresh,...backlog].filter(m=>canSurface(m) && (m.kind!=='ride' || m.lines?.length)).sort((a,b)=>importance(b)-importance(a)).slice(0,5);
+      backlog = [...fresh,...backlog].filter(m=>!m.read && canSurface(m) && (m.kind!=='ride' || m.lines?.length)).sort((a,b)=>importance(b)-importance(a)).slice(0,5);
       if (pause) backlog.sort((a,b)=>Number(live(b))-Number(live(a)));
       if (current && backlog.length && (pause || importance(backlog[0])>priority ||
           (backlog[0].kind==='crime' && current.kind==='crime'))) dismiss();
@@ -287,7 +298,6 @@ export function initStories(state, selectPerson, notify) {
       badge.hidden = !unread;
       set(badge,String(unread));
       badge.setAttribute('aria-label',unread+' unread highlights');
-      el('readStories').disabled = !unread;
       if (journal) refreshList();
       inJournal = journal;
       dirty = false;

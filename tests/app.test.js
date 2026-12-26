@@ -728,3 +728,73 @@ for (const [outcome,options,amount,noBet=false] of [
     if (!noBet) assert.ok(get('#followIncidentText').textContent.includes(result.title));
   });
 }
+
+test('Journal bulk read respects the filter and preserves other queued conversations', async () => {
+  const { openPanel } = await import('../src/ui.js');
+  const { recordMoment } = await import('../src/moments.js');
+  get('#restart').click();
+  get('#confirmNewTown').click();
+  state.pauseForStories = false;
+  drawWorld(100000);
+  openPanel('journal');
+  const filter = get('#storyFilter'), action = get('#readStories');
+  const choose = value => { filter.value = value; filter.listeners.change(); };
+  const chat = recordMoment(state,{kind:'chat',title:'Eli and Faye chatted',detail:'The last bus'});
+  choose('casino');
+  drawWorld(100200);
+  assert.equal(action.disabled,true);
+  action.click(); // Mock deliberately allows a disabled click.
+  assert.equal(chat.read,false);
+  const loss = recordMoment(state,{kind:'casino',outcome:'loss',title:'Cleo lost $40'});
+  drawWorld(100400);
+  assert.equal(action.disabled,false);
+  assert.equal(action.textContent,'Mark 1 read');
+  action.click();
+  drawWorld(100600);
+  assert.equal(loss.read,true);
+  assert.equal(chat.read,false);
+  assert.equal(action.disabled,true);
+  assert.equal(get('#unreadCount').textContent,'1');
+  get('#closeDrawer').click();
+  drawWorld(100800);
+  assert.equal(get('#storyPopup').hidden,false);
+  assert.equal(get('#pulseTitle').textContent,chat.title);
+  openPanel('journal');
+  const threat = recordMoment(state,{kind:'crime',outcome:'threat',title:'Live report'});
+  choose('unread');
+  drawWorld(101000);
+  assert.deepEqual(get('#storyList').children.map(n=>n.dataset.story),[chat.id]);
+  choose('casino');
+  action.click(); // No intervening frame.
+  assert.equal(chat.read,false);
+  choose('all');
+  action.click();
+  drawWorld(101200);
+  assert.equal(chat.read,true);
+  assert.equal(threat.read,false);
+  assert.equal(get('#unreadCount').hidden,true);
+  get('#closeDrawer').click();
+});
+
+test('Reading a category leaves the current town update available on return', async () => {
+  const { openPanel } = await import('../src/ui.js');
+  const { recordMoment } = await import('../src/moments.js');
+  get('#restart').click();
+  get('#confirmNewTown').click();
+  drawWorld(110000);
+  const chat = recordMoment(state,{kind:'chat',title:'Eli and Faye chatted'});
+  drawWorld(110200);
+  assert.equal(get('#pulseTitle').textContent,chat.title);
+  openPanel('journal');
+  const ride = recordMoment(state,{kind:'ride',title:'Ivan boarded'});
+  get('#storyFilter').value='ride';
+  get('#storyFilter').listeners.change();
+  drawWorld(110400);
+  get('#readStories').click();
+  get('#closeDrawer').click();
+  drawWorld(110600);
+  assert.equal(ride.read,true);
+  assert.equal(chat.read,false);
+  assert.equal(get('#storyPopup').hidden,false);
+  assert.equal(get('#pulseTitle').textContent,chat.title);
+});

@@ -1,5 +1,7 @@
 // Preview-only entry. Start the real game exclusively in no-storage practice
 // mode. Stage a fresh event after Follow, rather than restoring a paused one.
+import { recordMoment } from './src/moments.js';
+import { openPanel } from './src/ui.js';
 import { state, els } from './src/state.js';
 import { renderStats } from './src/render.js';
 import { buildings, jobs } from './src/constants.js';
@@ -24,9 +26,21 @@ if (new URLSearchParams(location.search).get('demo') !== '1') {
   state.running = true;
   state.selectedId = ivan;
   renderStats(state, els);
-  followResident(ivan);
+  const params = new URLSearchParams(location.search);
+  if (params.has('journal')) {
+    openPanel('journal');
+    recordMoment(state,{
+      kind:'chat', personId:id('Eli'), otherId:id('Faye'), title:'Eli and Faye chatted',
+      detail:'At the Café stop, Faye saved Eli a seat.',
+      lines:[
+        {speaker:'Eli', text:'You waited? I thought I’d missed the last bus.'},
+        {speaker:'Faye', text:'Move my bag. The window’s yours.'},
+      ],
+    });
+    document.querySelector('#storyFilter').value = 'casino';
+  } else followResident(ivan);
   drawWorld(performance.now());
-  if (new URLSearchParams(location.search).has('casino')) {
+  if (params.has('casino') || params.has('journal')) {
     const cleo = state.people.find(p=>p.name==='Cleo');
     Object.assign(cleo,{money:120, gamblingAddiction:0, casinoVisit:'regular', locationId:'casino-1'});
     const seat = personTargets(state,buildings)[cleo.id];
