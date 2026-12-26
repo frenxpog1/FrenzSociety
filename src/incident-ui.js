@@ -1,3 +1,4 @@
+import { placeMarker } from "./marker-layout.js";
 import { liveIncidents } from "./incidents.js";
 import { buildings } from "./constants.js";
 import { frameIncident, incidentPoint } from "./world.js";
@@ -120,10 +121,17 @@ export function incidentUI(state, selectPerson) {
     const blocked = state.cinematic || state.buildMode || !get("eventModal").hidden || !get("friendModal").hidden;
     alert.hidden = !main || !!state.followId || !!blocked || !get("drawer").hidden;
     layer.hidden = !!blocked || !entries.length;
-    if (!blocked) for (const {c,button} of markers) {
+    let occupied;
+    if (!blocked) for (const marker of markers) {
+      const { c, button } = marker;
       const q = incidentPoint(c);
-      const x = Math.round(q.x - 38), y = Math.round(q.y - 48);
-      button.hidden = x < -38 || x > q.width - 38 || y < -35 || y > q.height;
+      occupied ??= q.bubbles.slice();
+      const rect = placeMarker(q, occupied, marker.side);
+      if (button.hidden !== !rect) button.hidden = !rect;
+      if (!rect) continue;
+      occupied.push(rect);
+      const { x, y, side } = rect;
+      if (marker.side !== side) marker.side = button.dataset.side = side;
       const transform = 'translate(' + x + 'px,' + y + 'px)';
       if (button.style.transform !== transform) button.style.transform = transform;
     }

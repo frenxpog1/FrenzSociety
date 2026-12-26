@@ -145,6 +145,9 @@ summary::-webkit-details-marker {display:none}
 .live-marker span {position:relative;padding:5px 10px;border:1px solid var(--urgent);border-radius:5px;background:var(--pine);box-shadow:var(--shadow);font-weight:700}
 .live-marker:hover {background:none!important}
 .live-marker span:after {content:"";position:absolute;bottom:-8px;left:calc(50% - 6px);border:6px solid transparent;border-top:8px solid var(--urgent);border-bottom:0}
+.live-marker[data-side="below"] span:after {top:-8px;bottom:auto;transform:rotate(180deg)}
+.live-marker[data-side="right"] span:after {left:-10px;bottom:calc(50% - 4px);transform:rotate(90deg)}
+.live-marker[data-side="left"] span:after {left:auto;right:-10px;bottom:calc(50% - 4px);transform:rotate(-90deg)}
 .live-marker svg,.case-stamp svg {width:17px;height:17px;stroke-width:2.2}
 .case-stamp time {color:var(--muted);font:500 14px var(--sans);letter-spacing:0;text-transform:none;margin-left:4px}
 #incidentAlert {border-color:var(--urgent)}

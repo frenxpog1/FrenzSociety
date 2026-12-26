@@ -114,7 +114,7 @@ export function incidentPoint(c) {
   const point = toPixels(c);
   const q = screen(point.x, point.y, 25);
   if (!scene) q.y -= 36 * scale;
-  return { x:q.x, y:q.y, width, height };
+  return { x:q.x, y:q.y, width, height, bubbles: bubbleHits };
 }
 function glide(from) {
   if (!scene || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
