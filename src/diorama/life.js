@@ -3,7 +3,7 @@ import { crimeDirective } from "../crime.js";
 import { hasArrived, strideRatio } from "../movement.js";
 import { toPixels } from "../layout.js";
 import { reactionFor } from "../moments.js";
-import { speakerFor } from "../dialogue.js";
+import { conversationPose } from "../conversation-pose.js";
 import { turns, busStops, drawVehicle } from "./vehicles.js";
 import { cafe } from "../spaces.js";
 import { travelMode } from "../resident-behavior.js";
@@ -91,17 +91,16 @@ function figure(k, state, p, m, x, z, time, room, ride, close, portraitMood) {
     prone = asleep || !p.alive || pose === "down";
   const running = moving && travelMode(p) === "run";
   const phase = (m.gaitPhase || 0) + (a.seed % 13) * Math.PI / 13;
-  const chat = !moving && !prone && !ride && speakerFor(state, p.id);
-  const partner = chat && state.motion[chat.partnerId];
-  const mood = portraitMood || !ride && !prone && (reactionFor(state, p.id)?.mood || chat?.mood);
+  const chat = !moving && !prone && !ride && !c && conversationPose(state, p);
+  const reaction = !ride && !prone && reactionFor(state, p.id);
+  const mood = portraitMood || reaction?.mood || chat?.mood;
   const scared = mood === "scared" || pose === "frightened";
   const nervous = mood === "nervous", angry = mood === "angry", sad = mood === "sad";
   const excited = mood === "excited", happy = mood === "happy" || mood === "relieved";
   const t = time + (a.seed % 131) * .01;
   let angle = ride?.angle ?? turns[moving || m.waitingBus ? m.facing : c?.target.facing || m.stationFacing] ?? 0;
-  if (partner && !c?.weapon) {
-    const point = toPixels(partner);
-    angle = Math.atan2(point.x - x, point.y - z);
+  if (chat && !seated) {
+    angle = chat.angle;
   } else if (moving && m.targetX != null && m.targetY != null) {
     const target = toPixels({ x: m.targetX, y: m.targetY });
     if (Math.hypot(target.x - x, target.y - z) > .1) angle = Math.atan2(target.x - x, target.y - z);
@@ -153,7 +152,7 @@ function figure(k, state, p, m, x, z, time, room, ride, close, portraitMood) {
   for (const s of sides) {
     const wave = Math.sin(t * 6 + s), target = body.arm(s);
     let handZ = target.z, handY = shoulder + target.y, handX = target.x;
-    if (seated || ["serving", "cooking", "talking", "sweeping"].includes(pose) || p.mealOrder?.stage === "served") {
+    if ((seated && !chat) || ["serving", "cooking", "sweeping"].includes(pose) || p.mealOrder?.stage === "served") {
       handZ = 4.5 + wave * .45;
       handY = shoulder - 2.5 + wave * .54;
       if (pose === "eating") handY += 2 + 2 * wave;
@@ -163,18 +162,22 @@ function figure(k, state, p, m, x, z, time, room, ride, close, portraitMood) {
       handZ = 3.7 + wave;
       handY = shoulder + (s > 0 ? -.54 : -2) + .95 * wave;
     }
-    if (excited) {
-      handX = 4.8 + .6 * wave; handY = shoulder + 4.6 + wave; handZ = 1;
-    } else if (angry) {
-      handX = s > 0 ? 2 : 3.3; handZ = s > 0 ? 5 + wave : 1.3;
-      handY = shoulder + (s > 0 ? wave : -3.3);
-    } else if (scared || nervous) {
-      handX = scared ? 3 : 1.1;
-      handZ = scared ? 2.5 : 3.1;
-      handY = shoulder + (scared ? 2.2 : -.8) + .42 * Math.sin(t * 20 + s);
-    } else if (sad) {
-      handX = s > 0 ? 1 : 3; handZ = s > 0 ? 2.7 : 1;
-      handY = shoulder + (s > 0 ? 2.7 + wave * .4 : -4.7);
+    // A conversation mood colors the face. Only independent reactions
+    // take over both hands (e.g. surrender or a sudden fright).
+    if (!chat || reaction) {
+      if (excited) {
+        handX = 4.8 + .6 * wave; handY = shoulder + 4.6 + wave; handZ = 1;
+      } else if (angry) {
+        handX = s > 0 ? 2 : 3.3; handZ = s > 0 ? 5 + wave : 1.3;
+        handY = shoulder + (s > 0 ? wave : -3.3);
+      } else if (scared || nervous) {
+        handX = scared ? 3 : 1.1;
+        handZ = scared ? 2.5 : 3.1;
+        handY = shoulder + (scared ? 2.2 : -.8) + .42 * Math.sin(t * 20 + s);
+      } else if (sad) {
+        handX = s > 0 ? 1 : 3; handZ = s > 0 ? 2.7 : 1;
+        handY = shoulder + (s > 0 ? 2.7 + wave * .4 : -4.7);
+      }
     }
     if (c?.weapon) {
       handZ = 5; handY = shoulder;

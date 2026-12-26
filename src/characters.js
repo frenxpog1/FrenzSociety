@@ -197,7 +197,9 @@ export function drawCharacter(ctx, person, x, y, options = {}) {
   const hipY = seated ? -9 : -12;
   const shoulderY = (seated ? -23 : -24) - bob;
   const neckY = shoulderY - 2.5;
-  const headY = shoulderY - 6.5;
+  const chat = options.chat;
+  const nod = chat && !chat.speaking ? chat.beat : 0;
+  const headY = shoulderY - 6.5 + nod * 1.15;
   // Side poses are narrower and use bent knees and alternating arm/leg swings.
   const shoulderW = side ? 3.7 : 5.6;
   for (const i of [-1, 1]) {
@@ -237,11 +239,8 @@ export function drawCharacter(ctx, person, x, y, options = {}) {
     elbows = [[-6.5, shoulderY + 8], [6.5, shoulderY + 8]];
   } else if (pose === "serving") {
     hands = [[-5, shoulderY + 9], [5, shoulderY + 9]];
-  } else if (pose === "talking") {
-    hands[1] = [8, shoulderY + 4 + Math.sin(time * 3) * 1.8];
-    elbows[1] = [6.7, shoulderY + 8];
   }
-  if (side && !active && !["eating", "reading", "waiting", "talking", "frightened", "surrender", "threaten", "aim"].includes(pose)) {
+  if (side && !active && !["eating", "reading", "waiting", "frightened", "surrender", "threaten", "aim"].includes(pose)) {
     const armSwing = sign * stride * (running ? 4.1 : 3.4);
     const handY = hipY - (running && moving ? 3 : 0);
     hands = [[armSwing, handY], [-armSwing + sign, handY]];
@@ -251,6 +250,17 @@ export function drawCharacter(ctx, person, x, y, options = {}) {
     const sweep = Math.sin(time * 4) * 2.8;
     hands = [[-3 + sweep, shoulderY + 6], [4 + sweep, shoulderY + 11]];
     elbows = [[-6, shoulderY + 7], [7, shoulderY + 9]];
+  }
+  if (chat?.speaking && chat.beat > 0) {
+    // Sweep one forearm around a bent elbow, mirroring the shoulder too.
+    const dir = chat.facing === "west" ? -1 : chat.facing === "east" ? 1 : (a.seed & 1 ? 1 : -1);
+    const i = dir < 0 ? 0 : 1, lift = chat.beat;
+    const ex = dir * (shoulderW + 1.4), ey = shoulderY + 7.5;
+    const angle = lift * 2.05;
+    const reach = 5.4 * Math.sin(angle);
+    const hx = ex + dir * reach * (side ? 1 : .55);
+    elbows[i] = [elbows[i][0] * (1 - lift) + ex * lift, elbows[i][1] * (1 - lift) + ey * lift];
+    hands[i] = [hands[i][0] * (1 - lift) + hx * lift, hands[i][1] * (1 - lift) + (ey + 5.4 * Math.cos(angle)) * lift];
   }
   if (flashlight) {
     hands[1] = [side ? sign * 7 : 5, shoulderY + 6];
@@ -328,7 +338,7 @@ export function drawCharacter(ctx, person, x, y, options = {}) {
     }
     ctx.restore();
   }
-  head(ctx, a, headY, facing, time);
+  head(ctx, a, headY, chat?.facing ?? facing, time, false, false, chat?.mood);
   if(masked) {
     // A temporary hood and face covering replace work headwear only during the incident.
     ctx.save();ctx.translate(0,headY);
@@ -339,10 +349,6 @@ export function drawCharacter(ctx, person, x, y, options = {}) {
       stroke(ctx,[[-2.2,2],[2.2,2]],'#6f838a',.45);
     }
     ctx.restore();
-  }
-  if (pose === "talking") {
-    rounded(ctx, 7, headY - 10, 11, 6, 2, "#f5f4e9");
-    for (let i = 0; i < 3; i++) oval(ctx, 9.5 + i * 2.7, headY - 7, .5, .5, "#6a8780");
   }
   ctx.restore();
 }

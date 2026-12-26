@@ -2,6 +2,7 @@ import { streetSubject, viewSpeed, followStep } from "./observation.js";
 import { drawResidentPortrait } from "./diorama/portrait.js";
 import { storyBubbles } from './bubbles.js';
 import { reactionFor } from './moments.js';
+import { conversationPose } from "./conversation-pose.js";
 import { feelings, speakerFor } from './dialogue.js';
 import { miniMap } from "./diorama/minimap.js";
 import { createScene } from "./diorama/scene.js";
@@ -941,12 +942,6 @@ function drawFlat(frameAt) {
     paintFurnitureUntil(y);
     const selected = p.id === state.selectedId;
     const inside = buildings.find((b) => b.id === p.locationId);
-    if (pose === "talking" && !moving) {
-      const partner = residents.find(
-        (r) => r.person.id !== p.id && r.pose === "talking" && Math.hypot(r.x - x, r.y - y) < 55,
-      );
-      if (partner) resident.facing = partner.x > x ? "east" : "west";
-    }
     if (!interiors && inside && atStation && !combat && !["square", "graveyard"].includes(inside.type))
       continue;
     visiblePeople.push({p,m,x,z:y});
@@ -955,7 +950,10 @@ function drawFlat(frameAt) {
         state.people.filter(r=>state.motion[r.id]?.vehicle==='passenger') : undefined);
       continue;
     }
+    const chat = !combat && !moving && atStation && ["idle", "talking", "sitting"].includes(pose)
+      ? conversationPose(state, p) : null;
     drawCharacter(ctx, p, x, y, {
+      chat,
       selected,
       moving,
       gaitPhase: m.gaitPhase,
@@ -965,7 +963,7 @@ function drawFlat(frameAt) {
       weapon: combat?.weapon,
       firing: combat?.encounter.shotBy === p.id && shotPulse(combat.encounter),
       pose,
-      facing: resident.facing,
+      facing: chat && pose !== "sitting" ? chat.facing : facing,
       time: state.activitySeconds || 0,
     });
     if ((selected || p.id === hoveredPerson) && !speakerFor(state,p.id)?.speaking && !reactionFor(state,p.id)) {
