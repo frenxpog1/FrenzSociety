@@ -15,3 +15,19 @@ export function ground(x, y, angle = pitch) {
   const depth = y / Math.sin(angle);
   return { x: c * x + s * depth, y: -s * x + c * depth };
 }
+
+// A tap has already been unprojected to the ground plane. Trace it back up
+// to the quilt top (6.3 + half the linen trim in interiors.js). At street
+// zoom a chest-only radius reaches into the next row and misses the feet.
+export function pickSleeper(actors, point, angle) {
+  let quilt;
+  for (const { p, bed } of actors) {
+    if (!bed) continue;
+    if (!quilt) {
+      const depth = 6.55 / Math.tan(angle);
+      quilt = { x: point.x + s * depth, z: point.y + c * depth };
+    }
+    if (Math.abs(quilt.x - bed.x) <= 10.25 * bed.widthScale &&
+        Math.abs(quilt.z - bed.z) <= 16.5) return p;
+  }
+}

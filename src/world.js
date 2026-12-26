@@ -5,7 +5,7 @@ import { reactionFor } from './moments.js';
 import { feelings, speakerFor } from './dialogue.js';
 import { miniMap } from "./diorama/minimap.js";
 import { createScene } from "./diorama/scene.js";
-import { ground, project, viewPitch } from "./diorama/projection.js";
+import { ground, project, viewPitch, pickSleeper } from "./diorama/projection.js";
 import { drawOverlay } from "./diorama/overlay.js";
 import { crimeDirective, encounterFor } from "./crime.js";
 import { drawCrimeEffects, shotPulse } from "./crime-art.js";
@@ -190,7 +190,9 @@ function pickResident(point) {
   const hit = bubbleHits.find(b => tap.x>=b.x && tap.x<=b.x+b.width && tap.y>=b.y && tap.y<=b.y+b.height);
   if (hit) return hit.p;
   if (scene) {
-    const p = screen(point.x, point.y);
+    const sleeper = pickSleeper(visiblePeople, point, viewPitch(scale));
+    if (sleeper) return sleeper;
+    const p = tap;
     let nearest = null,
       dist = Math.max(9, 10 * scale);
     for (const actor of visiblePeople) {
@@ -233,7 +235,7 @@ function pickResident(point) {
       const pad = Math.max(0, 4 / scale - 1);
       if (atStation && m.pose === "sleeping" && person.alive && interiors) {
         const bed = sleepingPlace(inside, point.x - dx, point.y - dy);
-        if (bed) return Math.abs(dx) <= 12 * bed.widthScale && dy >= -17 && dy <= (inside.capacity >= 4 ? 19 : 31);
+        if (bed) return Math.abs(dx) <= 12 * bed.widthScale && dy >= -17 && dy <= (bed.compact ? 19 : 31);
       }
       return dx >= r.left - pad && dx <= r.right + pad && dy >= r.top - pad && dy <= r.bottom + pad;
     });

@@ -95,7 +95,7 @@ const bedPlans = [
 ].map(([columns, rows, widthScale]) =>
   Array.from({length: columns.length * rows}, (_,index) => ({
     x: columns[index % columns.length], y: index < columns.length ? -20 : 20,
-    index, widthScale,
+    index, widthScale, compact: rows > 1,
   }))
 );
 export function homeBedSlots(home) {
@@ -214,7 +214,7 @@ export function getLocalTarget(person, building, occupants, household = occupant
       facing: "north",
       pose: "sitting",
     };
-  if (building.type === "home" && building.capacity >= 4) {
+  if (building.type === "home" && homeBedSlots(building)[0].compact) {
     // Extra beds occupy the former sofa area. Keep awake residents in the aisle.
     return {x: 9 + (index % 3) * 15, y: -8 + Math.floor(index / 3) * 7,
       facing: "south", pose: kind};

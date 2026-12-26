@@ -111,7 +111,8 @@ function figure(k, state, p, m, x, z, time, room, ride, close, portraitMood) {
     const slot = homeBedSlots(room.b).find(b => Math.abs(x-room.x-b.x)<1.5 && Math.abs(z-room.z-b.y)<1.5);
     if (slot) {
       tuckedIn(k, p, a, room, slot, time, close);
-      return z - 7; // Hit testing and labels follow the upper chest, not the feet.
+      // Anchor the label to the chest but retain the full visible bed for picking.
+      return { x: room.x + slot.x, z: room.z + slot.y, widthScale: slot.widthScale };
     }
   }
   const onSofa = home && homeBedSlots(room.b).length === 2 && !moving && pose === "idle" && x - room.x < 0 && z > room.z;
@@ -321,8 +322,8 @@ export function drawLife(k, state, rooms, visible, square, ponds = [], scale = 1
     }
     const room = rooms.find((r) => Math.abs(r.x - x) < r.w / 2 && Math.abs(r.z - z) < r.h / 2);
     if (room && !room.open) continue;
-    const anchor = figure(k, state, p, m, x, z, time, room, null, close);
-    people.push({ p, m, x, z: anchor ?? z });
+    const bed = figure(k, state, p, m, x, z, time, room, null, close);
+    people.push(bed ? { p, m, x: bed.x, z: bed.z - 7, bed } : { p, m, x, z });
     if (room?.b.type === "restaurant" && p.mealOrder?.stage === "eating") {
       const table = cafe.tables[Math.floor(p.mealOrder.seat / 2)];
       k.at(room.x, 0, room.z);

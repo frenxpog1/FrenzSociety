@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildings } from "../src/constants.js";
-import { roomSize } from "../src/spaces.js";
-import { toPixels } from "../src/layout.js";
+import { roomSize, homeBedSlots } from "../src/spaces.js";
+import { toPixels, toPercent } from "../src/layout.js";
 import { entrancePaths } from "../src/navigation.js";
-import { project, ground } from "../src/diorama/projection.js";
+import { project, ground, pickSleeper, viewPitch } from "../src/diorama/projection.js";
 import { blocksView } from "../src/diorama/scene.js";
 import { makeKit, release } from "../src/diorama/kit.js";
 import { buildExterior, lotVariant } from "../src/diorama/buildings.js";
@@ -146,4 +146,39 @@ test("passing traffic uses the scenery sightline only when tracking a pedestrian
   assert.deepEqual(motion,previous);
   release(pedestrians.group);
   release(traffic.group);
+});
+
+test("pillow, quilt and foot stripe pick the visible sleeper across rows at both follow zooms", () => {
+  const kit = batch(true);
+  for (const capacity of [2, 3, 4, 6, 8, 10, 12]) {
+    const home = lot({ ...buildings.find(b => b.id === "house-3"), capacity });
+    home.open = true;
+    const slots = homeBedSlots(home.b).slice(0, capacity);
+    const people = slots.map(({ index }) => ({
+      id: "resident-" + index, alive: true, status: "Sleeping", isChild: index > 1,
+      locationId: home.b.id, homeId: home.b.id,
+    }));
+    const motion = {};
+    for (const [i, slot] of slots.entries()) {
+      assert.equal(slot.compact, capacity > 2);
+      motion[people[i].id] = { ...toPercent(home.x + slot.x, home.z + slot.y),
+        pose: "sleeping", route: [], locationId: home.b.id };
+    }
+    const state = { people, motion, hour: 1, running: false, crimeEncounters: [] };
+    for (const scale of [1, 6.1, 7.2]) {
+      const actors = drawLife(kit, state, [home], () => true, null, [], scale);
+      const angle = viewPitch(scale);
+      for (const [i, slot] of slots.entries()) {
+        for (const [dx, dz, h] of [[0,-12,7.7], [0,0,9], [0,13,6.55], [-9,13,6.55], [9,13,6.55]]) {
+          const tap = project(home.x + slot.x + dx * slot.widthScale, home.z + slot.y + dz, h, angle);
+          assert.equal(pickSleeper(actors, ground(tap.x, tap.y, angle), angle), people[i]);
+        }
+      }
+    }
+    motion[people[0].id].pose = "idle";
+    assert.equal(drawLife(kit, state, [home], () => true)[0].bed, undefined);
+    home.open = false;
+    assert.equal(drawLife(kit, state, [home], () => true).length, 0);
+  }
+  release(kit.group);
 });

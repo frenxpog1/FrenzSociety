@@ -1,5 +1,5 @@
 import { rounded, oval, stroke, gradient, text, plant } from './paint.js';
-import { roomSize, deskSlots, cafe } from './spaces.js';
+import { roomSize, deskSlots, cafe, homeBedSlots } from './spaces.js';
 import { homeStyle } from './home-design.js';
 
 // Keep the cached bedding and the moving fold over a sleeper in the same fabric.
@@ -33,11 +33,14 @@ function planter(ctx, x, y) {
     oval(ctx, xx + .5, y - 5 - i % 2, 1.9, 1.5, i % 2 ? '#eee0b9' : '#b99083');
   }
 }
-export function drawRoomDecor(ctx, b) {
-  const [w, h] = roomSize(b), top = -h / 2;
-  // Small entry mats make the shared navigation doorway visually identifiable.
+// Paint mats before furniture so a quilt never looks like part of the doorway.
+export function drawEntryMat(ctx, b, h) {
   rounded(ctx, -14, h / 2 - 14, 28, 8, 1, b.type === 'restaurant' ? '#788b78' : '#839b8d');
   for (let i = 0; i < 4; i++) stroke(ctx, [[-11 + i * 7, h / 2 - 12], [-11 + i * 7, h / 2 - 8]], '#dce2d640', .6);
+}
+export function drawRoomDecor(ctx, b) {
+  if (b.type !== "home") drawEntryMat(ctx, b, roomSize(b)[1]);
+  const [w, h] = roomSize(b), top = -h / 2;
   if (b.type === 'office' || b.type === 'police') {
     const slots = deskSlots(b);
     for (const [i, slot] of slots.entries()) {
@@ -87,7 +90,7 @@ export function drawRoomDecor(ctx, b) {
     oval(ctx, 39, 17.5, 2.1, 1.7, '#c4ad82');
     rounded(ctx, 15, top + 8, 3, 4, .5, '#faf5e5');
     if (!(b.capacity > 4)) {
-      const shelf = b.capacity >= 4;
+      const shelf = homeBedSlots(b)[0].compact;
       if (shelf) rounded(ctx, -56, 17, 8, 15, 1, '#aa8d73');
       book(ctx, shelf ? -55 : -44, shelf ? 19 : 26, '#c0ab87', 7, 5);
       book(ctx, shelf ? -54 : -36, shelf ? 25 : 27, '#7f9c92', 6, 4);

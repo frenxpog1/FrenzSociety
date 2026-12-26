@@ -173,7 +173,7 @@ export function weaponGrip(facing) {
     angle:{east:0,west:Math.PI,north:-Math.PI/2,south:Math.PI/2}[facing] ?? Math.PI/2};
 }
 function sleepingAtHome(ctx, a, x, y, {homeBed, homeBuilding, time = 0, selected}) {
-  const compact = homeBuilding.capacity >= 4;
+  const compact = homeBed.compact;
   const width = homeBed.widthScale ?? 1;
   const pillow = compact ? -8 : -5.5;
   const side = a.seed % 2 === 0;

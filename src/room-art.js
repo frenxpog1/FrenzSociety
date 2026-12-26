@@ -1,5 +1,5 @@
 import { homeStyle } from "./home-design.js";
-import { drawRoomDecor, drawFrontage, homeQuilt } from "./scene-details.js";
+import { drawEntryMat, drawRoomDecor, drawFrontage, homeQuilt } from "./scene-details.js";
 import { roomSize, deskSlots, cafe, homeBedSlots } from "./spaces.js";
 import {
   rounded,
@@ -455,6 +455,7 @@ export function drawRoom(ctx, b) {
   daylight.addColorStop(1, "#264b3820");
   ctx.fillStyle = daylight;
   ctx.fillRect(x, y, w, h);
+  if (b.type === "home") drawEntryMat(ctx, b, h);
   // A fine inner edge separates the floor from the cutaway walls.
   ctx.strokeStyle = "#3a5c4a30";
   ctx.lineWidth = .8;
@@ -632,9 +633,10 @@ export function drawRoom(ctx, b) {
       oval(ctx, t.x - 4, t.y - 3, 4, 4, "#f0eee2");
     }
   } else if (b.type === "home") {
-    for (const slot of homeBedSlots(b)) {
+    const beds = homeBedSlots(b);
+    for (const slot of beds) {
       const fabric = homeQuilt(b, slot.index);
-      if (b.capacity >= 4) {
+      if (slot.compact) {
         ctx.save();
         ctx.translate(slot.x, slot.y);
         ctx.scale(slot.widthScale ?? 1, 1);
@@ -651,7 +653,7 @@ export function drawRoom(ctx, b) {
     chair(ctx, 12, 21);
     chair(ctx, 51, 21);
     plant(ctx, 47, -3, 0.85);
-    if (!(b.capacity >= 4)) couch(ctx, -32, 30, homeStyle(b).sofa);
+    if (!beds[0].compact) couch(ctx, -32, 30, homeStyle(b).sofa);
   } else if (b.type === "school") {
     rounded(ctx, -48, y + 3, 96, 16, 2, "#426d6d", "#b4c8bb", 1);
     for (let i = 0; i < 4; i++)
