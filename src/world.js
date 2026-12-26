@@ -906,8 +906,8 @@ function drawFlat(frameAt) {
       const atStation =
         m.locationId === p.locationId && worldDistance(m, { x: m.finalX ?? m.x, y: m.finalY ?? m.y }) < 1.5;
       const combat = crimeDirective(state, p);
+      // Pausing freezes the simulation clock. Keep the last step and heading.
       const moving =
-        state.running &&
         m.moved &&
         !atStation &&
         !["confront", "aftermath"].includes(combat?.encounter.phase);

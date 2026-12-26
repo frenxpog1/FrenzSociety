@@ -151,7 +151,7 @@ export function initUI(state) {
     toggle.setAttribute("aria-label",state.running ? "Pause" : "Resume");
     const status = $("#runStatus");
     const reason = state.running ? "Running" : $("#followIncident").hidden ? "Paused" :
-      "Paused for a robbery. " + $("#followIncidentText").textContent;
+      $("#followPauseTitle").textContent + ". " + $("#followIncidentText").textContent;
     if (status.textContent !== reason) status.textContent = reason;
     $("#currentSpeed").textContent = viewSpeed(state) + "×";
     document.querySelectorAll("[data-speed]").forEach(button=>

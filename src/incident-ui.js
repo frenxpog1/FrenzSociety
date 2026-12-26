@@ -8,7 +8,7 @@ const warning = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 1.8 
 
 // The alert, marker and Journal are three views of the same active case.
 // Only the marker needs updating at camera speed.
-export function incidentUI(state, selectPerson) {
+export function incidentUI(state, selectPerson, openStory) {
   const get = id=>document.querySelector("#"+id);
   const layer = get("incidentMarkers"), journal = get("liveList"), alert = get("incidentAlert");
   const dismissed = new Set();
@@ -24,17 +24,17 @@ export function incidentUI(state, selectPerson) {
     prompt.hidden = true;
     get("runStatus").textContent = state.running ? "Running" : "Paused";
   }
-  function explainPause(fresh) {
+  function explainPause(fresh, result) {
     if (state.running || !state.followId) return;
-    for (const m of fresh) {
-      if (m.outcome !== "threat") continue;
-      const scene = entries.find(c=>c.id===m.incidentId);
-      if (!scene) continue;
-      pausedCase = scene;
-      get("followIncidentText").textContent = scene.detail;
-      prompt.hidden = false;
-      break;
-    }
+    // Resolve a live threat first even if a newer result arrived this frame.
+    const scene = entries.find(c=>fresh.some(m=>m.outcome==="threat" && m.incidentId===c.id));
+    if (!scene && !result) return;
+    pausedCase = scene ? { incidentId:scene.id } : { story:result, day:state.day, hour:state.hour };
+    prompt.dataset.kind = scene ? "crime" : "casino";
+    get("followPauseTitle").textContent = scene ? "Paused for a robbery" : "Paused · Casino";
+    get("followIncidentText").textContent = scene ? scene.detail : result.title + ".";
+    get("showFollowIncident").textContent = scene ? "Show on map" : "Read in Journal";
+    prompt.hidden = false;
   }
   get("resumeFollowIncident").addEventListener("click",()=>{
     if (!pausedCase || state.running) return;
@@ -43,7 +43,12 @@ export function incidentUI(state, selectPerson) {
   });
   get("showFollowIncident").addEventListener("click",()=>{
     if (!pausedCase || state.running) return;
-    const scene = liveIncidents(state, buildings).find(c=>c.id===pausedCase.id);
+    if (pausedCase.story) {
+      if (state.moments.includes(pausedCase.story)) openStory(pausedCase.story);
+      else clearPause();
+      return;
+    }
+    const scene = liveIncidents(state, buildings).find(c=>c.id===pausedCase.incidentId);
     clearPause();
     if (scene) frameIncident(scene);
   });
@@ -113,7 +118,12 @@ export function incidentUI(state, selectPerson) {
       layer.replaceChildren(...markers.map(m=>m.button));
       journal.replaceChildren(...entries.map(c=>card(c,false)));
     }
-    if (pausedCase && (state.running || !state.followId || !entries.some(c=>c.id===pausedCase.id))) clearPause();
+    if (pausedCase) {
+      const { story, incidentId } = pausedCase;
+      const valid = story ? pausedCase.day===state.day && pausedCase.hour===state.hour && state.moments.includes(story)
+        : entries.some(c=>c.id===incidentId);
+      if (state.running || !state.followId || !valid) clearPause();
+    }
     const main = entries.find(c=>!dismissed.has(c.id) && state.followId!==c.victimId);
     if (featured !== main) {
       featured = main;

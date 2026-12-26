@@ -30,13 +30,26 @@ function part(container,tag,content,cls) {
   return node;
 }
 
+// A zero net result can be a real wager. “broke” also covers arriving
+// empty-handed, so only a negative amount indicates a last-dollar loss.
+function casinoResult(m) {
+  return m.kind==='casino' && (['win','loss','even'].includes(m.outcome) ||
+    (m.outcome==='broke' && m.amount<0));
+}
+function canSurface(m) {
+  return m.outcome!=='threat' && (m.kind!=='casino' || casinoResult(m));
+}
+
 export function initStories(state, selectPerson, notify) {
   const popup = el('storyPopup'), pulse = el('townPulse'), drawer = el('drawer');
   const list = el('storyList'), filter = el('storyFilter'), badge = el('unreadCount');
   const find = id => state.people.find(p=>p.id===id);
   const driver = () => state.people.find(p=>p.alive && p.job?.title==='Bus Driver');
   const byId = id => state.moments.find(m=>m.id===id);
-  const incidents = incidentUI(state,selectPerson);
+  const incidents = incidentUI(state,selectPerson, m => {
+    read(m);
+    showStory(m);
+  });
   let lastLog, last, current, until, hiddenAt, priority = 0, lastCheck = -Infinity;
   let dirty = true, inJournal = false, riderKey = '';
   let backlog = [];
@@ -51,7 +64,7 @@ export function initStories(state, selectPerson, notify) {
     popup.hidden = true;
     riderKey = '';
     filter.value = 'all';
-    const active = state.moments.find(m=>!m.read && m.outcome!=="threat" && live(m));
+    const active = state.moments.find(m=>!m.read && canSurface(m) && live(m));
     if (active) backlog.push(active);
     el('pauseForStories').checked = !!state.pauseForStories;
     el('busRiders').replaceChildren();
@@ -220,13 +233,14 @@ export function initStories(state, selectPerson, notify) {
       dirty = true;
       // A time skip may create dozens of events. Keep the full journal and
       // surface the newest few, interrupting routine updates for emergencies.
-      const pause = state.pauseForStories && state.running && fresh.some(m=>
-        m.kind==='casino' || m.outcome==='threat');
+      const result = fresh.find(casinoResult);
+      const pause = state.pauseForStories && state.running &&
+        (result || fresh.some(m=>m.outcome==='threat'));
       if (pause) {
         el('toggleRun').click();
-        incidents.explainPause(fresh);
+        incidents.explainPause(fresh, result);
       }
-      backlog = [...fresh,...backlog].filter(m=>m.outcome!=='threat' && (m.kind!=='ride' || m.lines?.length)).sort((a,b)=>importance(b)-importance(a)).slice(0,5);
+      backlog = [...fresh,...backlog].filter(m=>canSurface(m) && (m.kind!=='ride' || m.lines?.length)).sort((a,b)=>importance(b)-importance(a)).slice(0,5);
       if (pause) backlog.sort((a,b)=>Number(live(b))-Number(live(a)));
       if (current && backlog.length && (pause || importance(backlog[0])>priority ||
           (backlog[0].kind==='crime' && current.kind==='crime'))) dismiss();

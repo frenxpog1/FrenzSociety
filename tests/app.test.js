@@ -533,6 +533,11 @@ for (const [width, height] of [[390,844], [1280,570]]) for (const action of ['Sh
     drawWorld(80000);
     assert.ok(startRobbery(state,gio.id,cleo.id,buildings,()=>.8));
     advanceCrimes(state,.05,buildings);
+    if (action==='rapid manual pause') {
+      // A second event in the same frame must not hide a live threat.
+      const { recordMoment } = await import('../src/moments.js');
+      recordMoment(state,{kind:'casino',outcome:'loss',amount:-40,title:'Gus lost $40'});
+    }
     drawWorld(80200);
     assert.equal(state.running,false);
     assert.equal(state.followId,ivan.id);
@@ -659,3 +664,67 @@ test('incident return respects play, skips lost residents and clears on camera r
   get('#returnView').click();
   assert.equal(state.followId,null);
 });
+
+async function casinoVisit(t, {width=1280, height=570, money=120, bankroll=5000, roll=.8, follow=true} = {}) {
+  const { followResident } = await import('../src/world.js');
+  const { advanceCasinoVisits } = await import('../src/simulation.js');
+  t.mock.method(get('#townMap').children[0],'getBoundingClientRect',()=>({left:0,top:0,width,height}));
+  get('#restart').click();
+  get('#confirmNewTown').click();
+  Object.assign(state,{speed:1, pauseForStories:true, pauseForEvents:false, casinoBankroll:bankroll});
+  const ivan = state.people.find(p=>p.name==='Ivan');
+  const cleo = state.people.find(p=>p.name==='Cleo');
+  if (follow) followResident(ivan.id);
+  drawWorld(90000);
+  Object.assign(cleo,{money, gamblingAddiction:0, casinoVisit:'regular', locationId:'casino-1'});
+  const rng = t.mock.method(Math,'random',()=>roll);
+  try { advanceCasinoVisits(state,new Set([cleo.id])); }
+  finally { rng.mock.restore(); }
+  drawWorld(90200);
+  return {ivan, cleo, result:state.moments[0]};
+}
+
+for (const [width,height] of [[390,844],[1280,570]]) {
+  test(`Follow explains Cleo’s loss and keeps Ivan through Journal and Resume at ${width}×${height}`, async t=>{
+    const {ivan,cleo,result} = await casinoVisit(t,{width,height});
+    assert.equal(state.running,false);
+    assert.equal(cleo.money,80);
+    drawWorld(96200);
+    assert.equal(get('#followIncident').hidden,false);
+    assert.match(get('#followIncidentText').textContent,/Cleo lost \$40/);
+    assert.equal(get('#showFollowIncident').textContent,'Read in Journal');
+    get('#storyFilter').value='crime';
+    get('#showFollowIncident').click();
+    assert.equal(get('#drawer').dataset.open,'journal');
+    assert.ok(result.read && get('#storyList').children.some(c=>c.dataset.story===result.id));
+    get('#closeDrawer').click();
+    drawWorld(96400);
+    assert.equal(state.running,false);
+    assert.equal(get('#followIncident').hidden,false);
+    assert.equal(state.followId,ivan.id);
+    get('#resumeFollowIncident').click();
+    drawWorld(96600);
+    assert.equal(state.running,true);
+    assert.equal(state.followId,ivan.id);
+    assert.equal(get('#currentSpeed').textContent,'0.3×');
+    assert.equal(cleo.money,80);
+    get('#toggleRun').click();
+    drawWorld(96800);
+    assert.equal(get('#followIncident').hidden,true,'manual pause must not repeat the result');
+  });
+}
+
+for (const [outcome,options,amount,noBet=false] of [
+  ['win',{roll:.1},24], ['even',{roll:.1,bankroll:10},0], ['broke',{money:40},-40],
+  ['broke',{money:0},0,true], ['closed',{bankroll:0},0,true],
+]) {
+  test(`Casino ${outcome} (${amount}) ${noBet?'stays in the Journal':'explains the pause'}`, async t=>{
+    const {result} = await casinoVisit(t,{...options,follow:!noBet});
+    assert.equal(result.outcome,outcome);
+    assert.equal(result.amount,amount);
+    assert.equal(state.running,noBet);
+    assert.equal(get('#followIncident').hidden,noBet);
+    assert.equal(get('#storyPopup').hidden,true);
+    if (!noBet) assert.ok(get('#followIncidentText').textContent.includes(result.title));
+  });
+}

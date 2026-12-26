@@ -10,12 +10,14 @@
 Park Street · Practice only
 <a href="review.html">Desktop 1280 × 570</a>
 <a href="review.html?phone">Phone 390 × 844</a>
+<a href="review.html?casino">Casino · Desktop</a>
+<a href="review.html?casino&phone">Casino · Phone</a>
 <iframe title="Willow Creek practice"></iframe>
 <script>
   const phone = new URLSearchParams(location.search).has('phone');
   const frame = document.querySelector('iframe');
   frame.width = phone ? 390 : 1280;
   frame.height = phone ? 844 : 570;
-  frame.src = 'review-town.html?demo=1';
+  frame.src = 'review-town.html?demo=1' + (new URLSearchParams(location.search).has('casino') ? '&casino' : '');
 </script>
 </html>

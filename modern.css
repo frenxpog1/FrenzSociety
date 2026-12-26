@@ -58,6 +58,7 @@ body:not(.cinematic) #townMap::after {
 #followCard.sign {padding-bottom:7px}
 #followIncident {grid-column:1/-1;margin:8px 0;padding-top:9px;border-top:1px solid var(--rule);overflow-wrap:anywhere}
 #followIncident:not([hidden]) ~ * {display:none}
+#followIncident[data-kind="casino"] .case-stamp {color:var(--brass)}
 #followIncident p {font-size:18px;margin:5px 0 10px}
 #followIncident button {min-height:44px}
 #followCard #followName {font-weight:500}
