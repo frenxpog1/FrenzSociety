@@ -39,13 +39,15 @@ test('resolution clears the marker immediately and settles the same ID exactly o
   const { state, buildings, jobs } = load(parkStreet());
   const [c] = state.crimeEncounters;
   const victim = state.people.find(p => p.id === c.victimId);
+  // Simulate a closer landmark appearing after the first report.
+  const updatedMap = [{id:"new-lot", name:"Corner café", x:c.x, y:c.y}, ...buildings];
   const before = victim.money;
   state.running = true;
   state.hour++;
   advanceCrimes(state, 4, buildings, () => .8);
   assert.equal(c.phase, 'confront');
   assert.equal(liveIncidents(state, buildings)[0].hour, 1, 'keep original report clock');
-  const [event] = advanceCrimes(state, 1.1, buildings, () => .8);
+  const [event] = advanceCrimes(state, 1.1, updatedMap, () => .8);
   assert.equal(event.incidentId, c.id);
   assert.ok(victim.money < before);
   assert.equal(c.phase, 'aftermath');
@@ -58,6 +60,8 @@ test('resolution clears the marker immediately and settles the same ID exactly o
   const records = replay.moments.filter(m => m.incidentId === c.id);
   assert.deepEqual(records.map(m => m.outcome), ['escaped', 'threat']);
   assert.equal(records[0].hour, 2);
+  assert.equal(records[0].sceneNear, 'near the Park Street bus stop');
+  assert.deepEqual([records[0].x,records[0].y], [c.x,c.y]);
 });
 
 test('legacy v1 restore preserves population, money, placed lots and clock without linking stale cases', () => {
@@ -104,6 +108,7 @@ test('time skips close an active threat without moving money or replaying a prio
   assert.equal(result.incidentId, scene.id);
   assert.deepEqual(state.people.map(p => p.money), balances);
   assert.equal(state.moments[0].outcome, 'interrupted');
+  assert.equal(state.moments[0].sceneNear, 'near the Park Street bus stop');
   assert.deepEqual(liveIncidents(state, buildings), []);
   assert.deepEqual(skipCrimeScenes(state), []);
   assert.ok(startRobbery(state,scene.robberId,scene.victimId,buildings));

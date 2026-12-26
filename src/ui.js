@@ -149,7 +149,10 @@ export function initUI(state) {
     toggle.dataset.paused = String(!state.running);
     toggle.title = state.running ? "Pause (Space)" : "Resume (Space)";
     toggle.setAttribute("aria-label",state.running ? "Pause" : "Resume");
-    $("#runStatus").textContent = state.running ? "Running" : "Paused";
+    const status = $("#runStatus");
+    const reason = state.running ? "Running" : $("#followIncident").hidden ? "Paused" :
+      "Paused for a robbery. " + $("#followIncidentText").textContent;
+    if (status.textContent !== reason) status.textContent = reason;
     $("#currentSpeed").textContent = viewSpeed(state) + "×";
     document.querySelectorAll("[data-speed]").forEach(button=>
       button.setAttribute("aria-pressed",String(Number(button.dataset.speed)===viewSpeed(state))));

@@ -362,6 +362,7 @@ export function decodeSnapshot(raw) {
     if (e.x != null && e.y != null) {
       story.x = number(e.x,0,100,'scene position');
       story.y = number(e.y,0,100,'scene position');
+      if (story.kind === 'crime' && e.sceneNear) story.sceneNear = string(e.sceneNear,100);
     }
     if (e.lines) story.lines = array(e.lines,10,'story dialogue').map(l => ({
       speaker:string(l.speaker,60), text:string(l.text,500)

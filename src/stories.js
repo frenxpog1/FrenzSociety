@@ -1,4 +1,7 @@
 import { incidentUI } from "./incident-ui.js";
+import { buildings } from './constants.js';
+import { incidentLocation } from './incidents.js';
+import { frameIncident } from './world.js';
 import { highlights } from "./ledger.js";
 import { drawResidentPortrait as drawPortrait } from './diorama/portrait.js';
 import { reactionFor } from './moments.js';
@@ -127,6 +130,20 @@ export function initStories(state, selectPerson, notify) {
     const info = part(head,'div');
     part(info,'small',labels[m.kind]+' · Day '+m.day+' · '+formatHour(m.hour));
     part(info,'strong',m.title);
+    // The scene stays put even when everyone involved has moved away.
+    // Older stories may have coordinates but no saved landmark.
+    if (m.kind==='crime' && m.outcome && m.outcome!=='threat' && m.outcome!=='released' &&
+        Number.isFinite(m.x) && Number.isFinite(m.y)) {
+      const near = m.sceneNear || incidentLocation(m,buildings).near;
+      const location = control('Show on map · '+near,()=>{
+        read(m);
+        el('closeDrawer').click();
+        frameIncident(m);
+        notify('Past incident '+near+' · Day '+m.day+' · '+formatHour(m.hour));
+      });
+      location.className = 'story-location';
+      card.appendChild(location);
+    }
     part(card,'p',m.detail);
     if (m.line) part(card,'blockquote',(feelings[m.mood] || 'Reaction')+' · “'+m.line+'”');
     if (m.lines?.length) {
@@ -158,7 +175,7 @@ export function initStories(state, selectPerson, notify) {
     const kept = new Map(Array.from(list.children).map(n=>[n.dataset.story,n]));
     const rows = entries.map(m=>{
       const node = kept.get(m.id);
-      const key = [m.title,m.detail,m.read,m.personId,m.otherId,m.officerId,...[m.personId,m.otherId,m.officerId].map(id=>find(id)?.alive)].join('/');
+      const key = [m.title,m.detail,m.read,m.x,m.y,m.sceneNear,m.outcome,m.personId,m.otherId,m.officerId,...[m.personId,m.otherId,m.officerId].map(id=>find(id)?.alive)].join('/');
       if (node?.dataset.key===key) return node;
       const card = renderStory(m);
       card.dataset.key = key;
@@ -205,7 +222,10 @@ export function initStories(state, selectPerson, notify) {
       // surface the newest few, interrupting routine updates for emergencies.
       const pause = state.pauseForStories && state.running && fresh.some(m=>
         m.kind==='casino' || m.outcome==='threat');
-      if (pause) el('toggleRun').click();
+      if (pause) {
+        el('toggleRun').click();
+        incidents.explainPause(fresh);
+      }
       backlog = [...fresh,...backlog].filter(m=>m.outcome!=='threat' && (m.kind!=='ride' || m.lines?.length)).sort((a,b)=>importance(b)-importance(a)).slice(0,5);
       if (pause) backlog.sort((a,b)=>Number(live(b))-Number(live(a)));
       if (current && backlog.length && (pause || importance(backlog[0])>priority ||
@@ -302,5 +322,5 @@ export function initStories(state, selectPerson, notify) {
       });
     }
   }
-  return {reset,update};
+  return {reset,update,clearPause:incidents.clearPause};
 }

@@ -82,14 +82,18 @@ export function respondingOfficer(state,c,buildings) {
 }
 // The encounter position is on the street. Home and job IDs describe where
 // people were headed, so report the nearest landmark and the actual coordinates.
-function street(c,buildings) {
-  const { placeId } = incidentLocation(c,buildings);
-  return { kind:'crime', incidentId:c.id, x:c.x, y:c.y, placeId, officerId:c.officerId,
+function street(state,c,buildings) {
+  // A new lot can open between the report and the outcome. Keep the
+  // original landmark if this exact report is still in the Journal.
+  const report = state.moments?.find(m=>m.outcome==='threat' && m.incidentId===c.id);
+  const { placeId, near } = incidentLocation(c,buildings);
+  return { kind:'crime', incidentId:c.id, x:c.x, y:c.y, placeId:report?.placeId ?? placeId,
+    sceneNear:report?.sceneNear || near, officerId:c.officerId,
     personId:c.victimId, otherId:c.robberId };
 }
 function threat(state,c,robber,victim,buildings) {
-  const location = street(c,buildings);
-  const { near } = incidentLocation(c,buildings);
+  const location = street(state,c,buildings);
+  const near = location.sceneNear;
   recordMoment(state,{
     ...location, outcome:'threat', urgent:true,
     title:'Robbery reported',
@@ -111,7 +115,7 @@ function resolution(state,c,r,v,o,title,detail,buildings) {
   const fatal = c.outcome.endsWith('-down');
   const line = !v.alive ? '' : caught ? 'I’m safe. Thank you!' : fatal ? 'We need help!' :
     c.amount ? 'They took my $'+c.amount+'!' : 'I’m shaken up.';
-  const location=street(c,buildings);
+  const location=street(state,c,buildings);
   recordMoment(state,{
     ...location, title, detail, amount:-c.amount || 0, outcome:c.outcome,
     urgent:fatal, mood:caught?'relieved':'scared', line,
@@ -220,7 +224,7 @@ function interrupt(state,c,buildings,events) {
   const victim=personById(state,c.victimId);
   const title='Robbery interrupted';
   const message='The attempt to rob '+(victim?.name || 'a resident')+' ended before any money changed hands.';
-  recordMoment(state,{...street(c,buildings),title,detail:message,outcome:'interrupted',amount:0});
+  recordMoment(state,{...street(state,c,buildings),title,detail:message,outcome:'interrupted',amount:0});
   events.push({title,message,kind:'crime',incidentId:c.id});
 }
 export function advanceCrimes(state,seconds,buildings,rng=Math.random) {
