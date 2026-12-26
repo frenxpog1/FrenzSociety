@@ -81,7 +81,10 @@ function figure(k, state, p, m, x, z, time, room, ride, close, portraitMood) {
   const bike = m.vehicle === "bike", driver = m.vehicle === "car" || m.vehicle === "bus";
   const a = characterAppearance(p), c = crimeDirective(state, p);
   const moving = !ride && !hasArrived(state, p) && m.moved && !["confront", "aftermath"].includes(c?.encounter.phase);
-  const pose = ride ? "sitting" : c?.target.pose || (moving ? "walking" : m.pose);
+  // A ticket keeps the eventual destination pose in m.pose. Waiting riders
+  // stand at the curb even when heading for a desk, pew or bed.
+  const activity = m.waitingBus ? "idle" : m.pose;
+  const pose = ride ? "sitting" : c?.target.pose || (moving ? "walking" : activity);
   const onSofa = room?.b.type === "home" && !moving && pose === "idle" && x - room.x < 0 && z > room.z;
   const seated = onSofa || seats.has(pose),
     asleep = pose === "sleeping",

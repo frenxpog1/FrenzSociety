@@ -54,3 +54,27 @@ test("a crowd shares one draw batch per profile and drops facial detail at long 
   assert.equal(kit.group.children.find(m => m.geometry === parts.farFace).count, people.length);
   release(kit.group);
 });
+
+test("a waiting commuter stands at the curb regardless of the pose at the destination", () => {
+  const [p] = createPeople(1);
+  const material = new T.MeshLambertMaterial();
+  const kit = makeKit({paint:material, shade:material},true);
+  const m = {x:50, y:40, facing:"west", waitingBus:true, route:[{x:49,y:40,board:1,exit:2}]};
+  const state = {people:[p],motion:{[p.id]:m},activitySeconds:1};
+  const hips = pose => {
+    m.pose = pose;
+    drawLife(kit,state,[],(_,__,radius)=>radius===36,null,[],6);
+    const batch = kit.group.children.find(mesh => mesh.geometry === parts.hips);
+    return batch.instanceMatrix.array.slice(0,16);
+  };
+  const standing = hips("idle");
+  for (const pose of ["studying","typing","eating","sitting","sleeping"]) {
+    assert.deepEqual(hips(pose),standing);
+    assert.equal(m.pose,pose);
+  }
+  m.waitingBus = false;
+  m.route = [];
+  assert.ok(hips("sitting")[13]<standing[13]-2);
+  release(kit.group);
+  material.dispose();
+});

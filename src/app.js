@@ -77,10 +77,11 @@ function addLog(message, incidentId) {
 function addConversation(place, conversation, argued, skipped) {
   const { lines, topic, first: personA, second: personB } = conversation;
   const people = saveTranscript(state, personA, personB, lines);
+  const subject = argued ? 'An argument' : topic[0].toUpperCase() + topic.slice(1);
   const entry = recordMoment(state, {
     kind: 'chat', personId: personA.id, otherId: personB.id, placeId: place.id,
     title: people + (argued ? ' argued' : ' chatted'),
-    detail: place.name + ' · ' + (argued ? 'An argument' : topic[0].toUpperCase() + topic.slice(1)),
+    detail: place.name.toLowerCase().endsWith(subject.toLowerCase()) ? place.name : place.name + ' · ' + subject,
     mood: argued ? 'angry' : ({robbery:'scared',money:'nervous',romance:'excited',grief:'sad',health:'sad',mood:'sad'})[topic] || 'happy',
     lines,
   });
