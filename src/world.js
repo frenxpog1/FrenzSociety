@@ -935,6 +935,7 @@ function drawFlat(frameAt) {
     }
   }
   visiblePeople = [];
+  const tags = [];
   for (const resident of residents) {
     const { person: p, m, combat, x, y, atStation, moving, pose, facing } = resident;
     paintFurnitureUntil(y);
@@ -970,12 +971,7 @@ function drawFlat(frameAt) {
     if ((selected || p.id === hoveredPerson) && !speakerFor(state,p.id)?.speaking && !reactionFor(state,p.id)) {
       const text = selected ? `${p.name} · ${residentActivity(state, p)}` : residentActivity(state, p);
       const headTop = characterBounds(p, pose).top - 5 - (combat ? 25 : 0);
-      const size = 12 / Math.max(1, scale),
-        pad = 4 / Math.max(1, scale);
-      ctx.font = `600 ${size}px Inter, system-ui`;
-      const tw = ctx.measureText(text).width;
-      rect(x - tw / 2 - pad, y + headTop - size, tw + pad * 2, size + pad * 2, "#243d32ed");
-      label(text, x, y + headTop + pad, "#f2e7c2", size);
+      tags.push({ text, x, y: y + headTop, selected });
     }
   }
   paintFurnitureUntil(Infinity);
@@ -1002,8 +998,21 @@ function drawFlat(frameAt) {
         rect(sx + 2, y - 6, 2, 4, "#6c8a50");
       }
     }
-  drawLighting(ctx, state, buildings);
+  drawLighting(ctx, state, buildings, interiors ? roomResidents : null);
   drawCrimeEffects(ctx, state);
+  // Keep the activity readable above room lights, below placement and dialogue.
+  if (tags.length) {
+    const size = 12 / Math.max(1, scale), pad = size / 3;
+    ctx.save();
+    ctx.font = `600 ${size}px Inter, system-ui, sans-serif`;
+    ctx.textBaseline = "alphabetic";
+    for (const {text, x, y} of tags.sort((a, b) => a.selected - b.selected)) {
+      const width = ctx.measureText(text).width + 2 * pad;
+      rect(x - width / 2, y - size, width, size + 2 * pad, "#20392f");
+      label(text, x, y + pad, "#fff6e4", size);
+    }
+    ctx.restore();
+  }
   updateConstructionUI();
   drawConstruction();
 }

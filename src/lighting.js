@@ -1,14 +1,14 @@
 import { nightAmount, patrolBeam } from "./resident-behavior.js";
 import { WORLD, roomSize } from "./spaces.js";
 import { STREETS } from "./layout.js";
-import { oval } from "./paint.js";
+import { oval, rounded } from "./paint.js";
 function glow(ctx, x, y, r, color) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, color);
   g.addColorStop(1, "rgba(246,222,167,0)");
   oval(ctx, x, y, r, r * 0.72, g);
 }
-export function drawLighting(ctx, state, buildings) {
+export function drawLighting(ctx, state, buildings, roomResidents = null) {
   const night = nightAmount(state.hour);
   if (!night) return;
   ctx.save();
@@ -27,6 +27,19 @@ export function drawLighting(ctx, state, buildings) {
     const [w, h] = roomSize(b),
       x = (b.x * WORLD.width) / 100,
       y = (b.y * WORLD.height) / 100;
+    if (roomResidents && b.type === "home") {
+      // Match the nightstand in drawRoomDecor and the right window in drawRoom.
+      const occupants = roomResidents.get(b.id);
+      if (occupants?.some(r => r.atStation && r.person.alive)) {
+        const awake = occupants.some(r => r.atStation && r.person.alive && r.pose !== "sleeping");
+        ctx.globalAlpha = night * (awake ? 1 : .52);
+        glow(ctx, x - 46, y - 26, 13, "rgba(255,181,88,.46)");
+        rounded(ctx, x - 53, y - 33, 8, 5, 2, "rgba(255,201,106,.72)");
+        ctx.globalAlpha = night;
+      }
+      glow(ctx, x + w * .31, y - h / 2 - 6.5, 17, "rgba(155,201,242,.24)");
+      continue;
+    }
     for (const side of [-1, 1]) {
       const xx = x + side * w * 0.31;
       glow(ctx, xx, y - h / 2 + 2, 19, "rgba(248,215,145,.17)");
