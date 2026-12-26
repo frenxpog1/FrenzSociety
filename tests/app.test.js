@@ -543,6 +543,37 @@ for (const [width, height] of [[390,844], [1280,570]]) for (const action of ['Sh
       assert.equal(state.followId,null);
       const frame = cameraFrame();
       assert.ok(Math.hypot(frame.x-curb.x-52,frame.y-curb.y)<1e-6);
+      const { incidentPoint } = await import('../src/world.js');
+      const scene = state.crimeEncounters[0];
+      const marker = get('#incidentMarkers').children[0];
+      function checkSpeech() {
+        const { bubbles } = incidentPoint(scene);
+        assert.equal(marker.hidden,false);
+        const [x,y] = marker.style.transform.match(/-?\d+/g).map(Number);
+        for (const b of bubbles) {
+          assert.ok(x+76+8<=b.x || x>=b.x+b.width+8 || y+44+8<=b.y || y>=b.y+b.height+8,
+            'Live button must clear the entire speech hit region');
+        }
+        const line = bubbles.find(b=>b.p.id===cleo.id);
+        assert.ok(line,'Cleo’s speech must remain visible on the map');
+        return line;
+      }
+      const line = checkSpeech();
+      const tap = {pointerId:1,clientX:line.x+line.width/2,clientY:line.y+32};
+      canvas.listeners.pointerdown(tap);
+      canvas.listeners.pointerup(tap);
+      drawWorld(86600);
+      assert.equal(state.followId,cleo.id);
+      checkSpeech();
+      marker.click();
+      drawWorld(86800);
+      assert.equal(state.followId,null);
+      assert.equal(state.running,false);
+      assert.deepEqual(cameraFrame(),frame);
+      get('#stepHour').click();
+      drawWorld(87000);
+      assert.equal(get('#incidentMarkers').children.length,0);
+
     } else if (action==='hour skip') {
       const id = state.crimeEncounters[0].id;
       get('#stepHour').click();
