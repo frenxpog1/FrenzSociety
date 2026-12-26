@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { viewPitch, project, ground } from "../src/diorama/projection.js";
-import { activityRate, streetSubject, viewSpeed } from "../src/observation.js";
+import { activityRate, streetSubject, viewSpeed, followStep } from "../src/observation.js";
 import { advanceMovement, worldDistance } from "../src/movement.js";
 import { createPeople } from "../src/people.js";
 import { createSnapshot, decodeSnapshot } from "../src/persistence.js";
@@ -54,4 +54,14 @@ test("walking pace slows the whole commute without replacing the saved speed", (
   const still=structuredClone(m);
   advanceMovement(step,{walker:target},1000);
   assert.deepEqual(m,still);
+});
+
+test("the camera stays within the central 30 percent through a high-speed turn", () => {
+  for (const distance of [-952, 380, 60, 10, -1, 0]) {
+    for (const elapsed of [4, 16, 32, 100]) {
+      const moved = followStep(distance, elapsed, 360);
+      assert.ok(Math.abs(distance-moved) <= 54);
+      assert.ok(Math.abs(moved) <= Math.abs(distance));
+    }
+  }
 });

@@ -35,11 +35,15 @@ let resumeTimer = null;
 let resumeAfterEvents = false;
 let els, stories;
 let storage;
-try { storage=globalThis.localStorage; } catch {}
+// A shareable practice town for testing changes without touching a saved town.
+const demo = new URLSearchParams(globalThis.location?.search).get("demo") === "1";
+if (!demo) {
+  try { storage=globalThis.localStorage; } catch {}
+}
 function notify(message){state.notice={text:message,until:performance.now()+5000};}
 function updateSaveStatus(message){const el=document.querySelector('#saveStatus');if(el)el.textContent=message;}
 function persistTown(manual=false){
-  if(state.saveBlocked&&!manual)return;
+  if(demo || (state.saveBlocked&&!manual))return;
   const result=saveLocal(state,buildings,jobs,storage);
   if(result.ok){state.saveBlocked=false;updateSaveStatus(`Saved ${new Date(result.savedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`);if(manual)notify('Town saved on this device.');}
   else {updateSaveStatus('Save unavailable');if(manual)notify(result.error);}
@@ -1113,7 +1117,15 @@ function init() {
     if(backup.ok)restoreTown(backup.snapshot,'Recovered the previous backup. Time is paused.');
     else {resetSimulation({save:false});if(saved.error){state.saveBlocked=true;notify('Your stored save could not be read. It has been left untouched.');}}
   }
-  if(saved.ok)updateSaveStatus('Restored saved town');
+  if (demo) {
+    updateSaveStatus("Practice town · Autosave off");
+    document.querySelector("#saveNow").hidden = true;
+    document.querySelector("#restoreBackup").hidden = true;
+    document.querySelector(".save-tools p").textContent = "Reloading starts another town. Download a save to keep this one.";
+    document.querySelector(".setting-note").hidden = true;
+    notify("Practice town · Autosave off");
+  }
+  else if(saved.ok)updateSaveStatus('Restored saved town');
   else if(state.saveBlocked)updateSaveStatus('Save needs attention');
   else updateSaveStatus(storage?'Autosave ready':'Local save unavailable');
   syncControls();

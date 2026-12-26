@@ -25,3 +25,10 @@ export function streetSubject(state, previous) {
   }
   return best;
 }
+
+// Keep the subject within reach even on the bus at 10× on a phone.
+export function followStep(distance, milliseconds, span) {
+  if (Math.abs(distance) < .05) return distance;
+  const limit = span * .15;
+  return distance - Math.max(-limit,Math.min(limit,distance * Math.exp(-milliseconds / 94)));
+}

@@ -30,7 +30,7 @@ function brushTile() {
   return texture;
 }
 
-export function paintTown(exterior, interior, figures) {
+export function paintTown(exterior, interior, figures, glass, unlit) {
   const night = {value:0}, focus = {value:new Vector3()}, mask = {value:brushTile()};
   // Modify the bundled Lambert shader without an extra full-screen pass.
   // Leave glass, text, the picking overlay and the Canvas fallback untouched.
@@ -62,7 +62,7 @@ export function paintTown(exterior, interior, figures) {
         }
       `);
   }
-  exterior.onBeforeCompile = interior.onBeforeCompile = wash;
+  exterior.onBeforeCompile = interior.onBeforeCompile = glass.onBeforeCompile = unlit.onBeforeCompile = wash;
   figures.onBeforeCompile = shader => {
     shader.uniforms.dusk = night;
     shader.fragmentShader = 'uniform float dusk;\n' + shader.fragmentShader.replace(

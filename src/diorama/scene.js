@@ -105,7 +105,7 @@ export function createScene(container, fallback) {
     people = [];
   const previewMat = new T.MeshLambertMaterial({ transparent: true, opacity: 0.69, depthWrite: false });
   const indoor = { ...materials, paint: materials.paint.clone() };
-  const pigment = paintTown(materials.paint, indoor.paint, figures);
+  const pigment = paintTown(materials.paint, indoor.paint, figures, materials.glass, materials.unlit);
   const model = (b, inside = false, ghost = false) => {
     const k = makeKit(
       ghost ? { ...materials, paint: previewMat, glass: previewMat, lamp: previewMat } : inside ? indoor : materials,

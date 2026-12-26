@@ -1,4 +1,4 @@
-import { streetSubject, viewSpeed } from "./observation.js";
+import { streetSubject, viewSpeed, followStep } from "./observation.js";
 import { drawResidentPortrait } from "./diorama/portrait.js";
 import { storyBubbles } from './bubbles.js';
 import { reactionFor } from './moments.js';
@@ -766,9 +766,8 @@ export function drawWorld(frameAt) {
         camera.x += dx;
         camera.y += dy;
       } else {
-        const ease = 1 - Math.exp(-elapsed / 94);
-        camera.x += Math.abs(dx) < 0.05 ? dx : dx * ease;
-        camera.y += Math.abs(dy) < 0.05 ? dy : dy * ease;
+        camera.x += followStep(dx, elapsed, width - (!sheet && bounds ? bounds.width : 0));
+        camera.y += followStep(dy, elapsed, height - (sheet && bounds ? bounds.height : 0));
       }
       constrain();
     }

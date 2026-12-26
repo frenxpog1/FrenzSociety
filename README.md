@@ -31,6 +31,8 @@ You guide the neighborhood by observing residents, checking how the town is doin
 
 Browser saves are separate for each address. To move a town from a local preview, choose **Settings → Download save** in the old game, then **Settings → Load save** on the live site.
 
+[Try a practice town](https://frenzsociety.vercel.app/?demo=1) to explore without touching your saved town. Practice sessions start over on reload.
+
 ### Take a walk
 
 Choose **Follow** beside the suggested resident to start watching someone in town. The camera lowers as it approaches. **Walking pace** temporarily sets the whole scene to 0.3×. You can switch it off on the follow panel, choose a different speed, or return to the previous view. Following from the resident list keeps a paused game paused.
