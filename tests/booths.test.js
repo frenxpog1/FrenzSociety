@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guests, tableGesture } from '../scripts/booths.mjs';
+import { guests, tableGesture, boothHit } from '../scripts/booths.mjs';
 
 test('partners flank their own table with room for the rim and sofa', () => {
   for (const [index, cx, cz] of [[0, -66, -10], [2, 66, 28]]) {
@@ -33,4 +33,15 @@ test('both pairs put glasses down before a reply even for off-beat dialogue', ()
 
 test('ambient pairs vary their gestures independently', () => {
   assert.notDeepEqual(tableGesture(0, 1.6, 3.3), tableGesture(2, 1.6, 3.3));
+});
+
+test('flat view resolves overlapping booth taps to the intended guest', () => {
+  const people = guests.map(([x,z], id) => ({ x,z,p:{id},m:{pose:'lounge'} }));
+  for (const { x,z,p } of people) {
+    assert.equal(boothHit(people, x, z - 9), p);
+    assert.equal(boothHit([...people].reverse(), x, z - 17), p);
+  }
+  assert.equal(boothHit(people, 0, 0), null);
+  people[0].m.pose = 'walking';
+  assert.equal(boothHit(people, -63, -33), null);
 });

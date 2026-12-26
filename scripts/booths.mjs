@@ -19,6 +19,21 @@ export function tableGesture(seat, seconds, lineLength, chat) {
   return { speaking, sip: t * t * (3 - 2 * t) };
 }
 
+// The flat view projects the two guests almost directly above one another.
+// Prefer a torso hit over the edge of a nearer guest's sprite.
+export function boothHit(people, x, y) {
+  let best = null, distance = 9;
+  for (const guest of people) {
+    if (guest.m.pose !== 'lounge' || guest.m.vehicle) continue;
+    const d = Math.hypot(x - guest.x, (y - guest.z + 13) * .65);
+    if (d < distance) {
+      best = guest.p;
+      distance = d;
+    }
+  }
+  return best;
+}
+
 export function stageBooths(replaceOnce) {
   replaceOnce('Ja=[-1,1].flatMap(t=>[[t*64,17],[t*51,30]])', 'Ja=' + JSON.stringify(guests));
   replaceOnce('text:o.text,index:i,mood:n.mood', 'text:o.text,index:i,mood:n.mood,elapsed:(t.activitySeconds||0)-n.startedAt');
@@ -33,6 +48,12 @@ export function stageBooths(replaceOnce) {
     'H(t,i-4,-25,8,68,4,"#8c564f",zn,.75);for(let o of[-10,28])H(t,i-4,o-14,8,28,3,');
   replaceOnce('K(t,i-4*n,o+1,7,6,"#452d37"),K(t,i-4*n,o,7,6,zn),K(t,i-4*n,o,6.4,5.4,Zp),K(t,i-4*n,o,1.8,1.8,e?Zs:zn)',
     'K(t,i-8*n,o+1,6,6,"#452d37"),K(t,i-8*n,o,6,6,zn),K(t,i-8*n,o,5.5,5.5,Zp),K(t,i-8*n,o,1.8,1.8,e?Zs:zn)');
+
+  replaceOnce('return[...se.people].filter(i=>se.motion[i.id]).sort((i,o)=>se.motion[o.id].y-se.motion[i.id].y)',
+    `return (${boothHit})(Jr,t.x,t.y)||[...se.people].filter(i=>se.motion[i.id]).sort((i,o)=>se.motion[o.id].y-se.motion[i.id].y)`);
+
+  // In the close camera, the middle palm used to cover the rear guest.
+  replaceOnce('[[-48,42],[9,27],[54,19]]', '[[-48,42],[9,12],[54,14]]');
 
   // Limit the two animated lights without adding lights or shadow passes.
   replaceOnce('new Ur(v,0,81,2)', 'new Ur(v,0,40,2)');
