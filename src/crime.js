@@ -2,7 +2,8 @@ import { WORLD } from './spaces.js';
 import { buildingBounds, toPixels } from './layout.js';
 import { buildings as town, gameConfig } from './constants.js';
 import { react, recordMoment } from './moments.js';
-import { clamp } from './utils.js';
+import { incidentLocation } from './incidents.js';
+import { clamp, formatHour } from './utils.js';
 
 export const CRIME_RADIUS = 180, RESPONSE_RADIUS = 220;
 const phases = new Set(['approach','threat','respond','confront','aftermath']);
@@ -43,7 +44,12 @@ export function stageRobbery(state, robber, victim, buildings, rng = Math.random
     x:m.x+side*offset/WORLD.width*100,y:m.y+(offset===50?16:0)/WORLD.height*100
   },buildings)));
   if(!side)return false;
-  const c={id:`crime-${state.day}-${Math.floor((state.activitySeconds||0)*1000)}-${robberId}`,
+  const key = `crime-${state.day}-${state.hour}-${Math.floor((state.activitySeconds||0)*1000)}-${robberId}`;
+  const log = state.eventLog ??= [];
+  let id = key, suffix = 1;
+  while (log.some(e => e.incidentId === id)) id = key + '-' + ++suffix;
+  const c={id,
+    startedDay:state.day,startedHour:state.hour,
     robberId,victimId,officerId:null,phase:'approach',elapsed:0,age:0,
     weapon:robber.isSerialKiller?'knife':rng()<.35?'pistol':'knife',
     x:m.x,y:m.y,side,outcome:null,amount:0,
@@ -52,6 +58,13 @@ export function stageRobbery(state, robber, victim, buildings, rng = Math.random
     c.before[p.id]={status:p.status,locationId:p.locationId};
   }
   state.crimeEncounters.push(c);
+  // Hourly decisions and between-hour encounters must both record the same
+  // case identifier, even if a later attempt involves the same residents.
+  log.unshift({
+    stamp: 'Day ' + state.day + ', ' + formatHour(state.hour), incidentId: id,
+    message: robber.name + ' is approaching ' + victim.name + ' for a robbery.',
+  });
+  if (log.length > 40) log.length = 40;
   robber.status='Approaching a robbery target';victim.status='Being approached';
   return true;
 }
@@ -70,18 +83,18 @@ export function respondingOfficer(state,c,buildings) {
 // The encounter position is on the street. Home and job IDs describe where
 // people were headed, so report the nearest landmark and the actual coordinates.
 function street(c,buildings) {
-  const near = buildings.reduce((a,b) => !a || crimeDistance(c,b) < crimeDistance(c,a) ? b : a, null);
-  return { kind:'crime', x:c.x, y:c.y, placeId:near?.id, officerId:c.officerId,
+  const { placeId } = incidentLocation(c,buildings);
+  return { kind:'crime', incidentId:c.id, x:c.x, y:c.y, placeId, officerId:c.officerId,
     personId:c.victimId, otherId:c.robberId };
 }
 function threat(state,c,robber,victim,buildings) {
   const location = street(c,buildings);
-  const near = buildings.find(b=>b.id===location.placeId);
+  const { near } = incidentLocation(c,buildings);
   recordMoment(state,{
     ...location, outcome:'threat', urgent:true,
     title:'Robbery reported',
     detail:robber.name+' threatened '+victim.name+' with a '+c.weapon+
-      (near ? ' near '+near.name : '')+'.',
+      ' '+near+'.',
     mood:'scared', line:'Help! I’m being robbed!',
   });
   react(state,robber.id,'nervous','Hand it over!', 'crime');
@@ -197,7 +210,18 @@ function settle(state,c,rng,buildings=town) {
   if (o?.alive) o.status = 'Securing the scene';
   if (r.alive && !r.jailHoursRemaining) r.status = 'Fleeing after robbery';
   resolution(state,c,r,v,o,title,message,buildings);
-  return {title,message,kind:'crime'};
+  return {title,message,kind:'crime',incidentId:c.id};
+}
+// A skipped or invalidated threat still needs an ending in the journal.
+// Never apply a roll retroactively or invent an arrest or a transfer of money.
+function interrupt(state,c,buildings,events) {
+  release(state,c,true);
+  if(c.phase==='approach')return;
+  const victim=personById(state,c.victimId);
+  const title='Robbery interrupted';
+  const message='The attempt to rob '+(victim?.name || 'a resident')+' ended before any money changed hands.';
+  recordMoment(state,{...street(c,buildings),title,detail:message,outcome:'interrupted',amount:0});
+  events.push({title,message,kind:'crime',incidentId:c.id});
 }
 export function advanceCrimes(state,seconds,buildings,rng=Math.random) {
   if(!state.running||seconds<=0)return [];
@@ -206,7 +230,7 @@ export function advanceCrimes(state,seconds,buildings,rng=Math.random) {
     const r=personById(state,c.robberId),v=personById(state,c.victimId);
     c.age+=seconds;c.elapsed+=seconds;
     if(c.phase==='aftermath') {if(c.elapsed<3)keep.push(c);else release(state,c);continue;}
-    if(!r?.alive||!v?.alive||r.jailHoursRemaining||v.jailHoursRemaining||!state.motion[r.id]||!state.motion[v.id]||c.age>25){release(state,c,true);continue;}
+    if(!r?.alive||!v?.alive||r.jailHoursRemaining||v.jailHoursRemaining||!state.motion[r.id]||!state.motion[v.id]||c.age>25){interrupt(state,c,buildings,events);continue;}
     if(c.phase==='approach') {
       if(crimeDistance(state.motion[r.id],{x:c.x,y:c.y})<=24){
         c.phase='threat';c.elapsed=0;r.status='Threatening a robbery victim';v.status='Being robbed';
@@ -238,9 +262,11 @@ export function advanceCrimes(state,seconds,buildings,rng=Math.random) {
 export function skipCrimeScenes(state,rng=Math.random) {
   const events=[];
   for(const c of state.crimeEncounters||[]) {
-    if(c.phase==='confront'&&personById(state,c.robberId)?.alive&&personById(state,c.victimId)?.alive)
+    if(c.phase==='confront'&&personById(state,c.robberId)?.alive&&personById(state,c.victimId)?.alive) {
       events.push(settle(state,c,rng));
-    release(state,c,!['confront','aftermath'].includes(c.phase));
+      release(state,c);
+    } else if(c.phase==='aftermath')release(state,c);
+    else interrupt(state,c,town,events);
   }
   state.crimeEncounters=[];
   return events;
@@ -270,6 +296,10 @@ export function decodeCrimeEncounters(input,people,places) {
       const b=c.before?.[id];if(!b||typeof b.status!=='string'||!places.has(b.locationId))bad();
       before[id]={status:b.status.replace(/[<>&\u0000-\u001f]/g,'').slice(0,120),locationId:b.locationId};
     }
-    return {id:c.id,robberId:c.robberId,victimId:c.victimId,officerId:c.officerId,phase:c.phase,elapsed:c.elapsed,age:c.age,weapon:c.weapon,x:c.x,y:c.y,side:c.side,outcome:c.outcome,amount:c.amount,shotBy:c.shotBy,shotTarget:c.shotTarget,before};
+    if(c.startedDay !== undefined || c.startedHour !== undefined) {
+      if(!Number.isInteger(c.startedDay)||c.startedDay<1||c.startedDay>1e8||
+         !Number.isInteger(c.startedHour)||c.startedHour<0||c.startedHour>23)bad();
+    }
+    return {id:c.id,startedDay:c.startedDay,startedHour:c.startedHour,robberId:c.robberId,victimId:c.victimId,officerId:c.officerId,phase:c.phase,elapsed:c.elapsed,age:c.age,weapon:c.weapon,x:c.x,y:c.y,side:c.side,outcome:c.outcome,amount:c.amount,shotBy:c.shotBy,shotTarget:c.shotTarget,before};
   });
 }

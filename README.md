@@ -20,34 +20,38 @@ You guide the neighborhood by observing residents, checking how the town is doin
 | Staffed café | Customers travel to the café, queue, order from a server, wait for a cook, collect their food and eat at a table. Payment happens once. Customers still travelling cannot hold up the queue. |
 | Police and crime | Robberies play out between nearby outdoor residents, and available officers travel to intervene. A robber can surrender peacefully. An ordinary surrender keeps the victim's money safe and leads to three days in jail. A failed attempt lets the resident return to their routine. Night patrols carry directional flashlights. |
 | Construction and interiors | Place homes, offices, schools and churches with a lot preview and placement checks. Inspect who's present, who's coming, housing capacity, staff, vacancies and café orders. Select Willow, Coastal or Terracotta finishes for homes. |
-| Observation and progress | Follow a resident with a camera card that shows their current activity and needs. Review town statistics and live goals in **Town**, and read conversations and major events in **Journal**. |
+| Observation and progress | Follow a resident with a close camera that shows their current activity. Review town statistics and live goals in **Town**, and read conversations and major events in **Journal**. |
 | Time and saves | Pause, resume, change speed, or step by an hour or day. The town autosaves locally and supports portable JSON saves and backup recovery. |
 
 ## How to play
 
 ### Start the game
 
-On macOS, double-click **Play Willow Creek.command**. Leave the Terminal window open while playing. The launcher uses Node.js 18 or later. From a terminal you can also run
+[Play Willow Creek online](https://frenzsociety.vercel.app/) or double-click **Play Willow Creek.command** on macOS. Both open the same game in your browser. No installation or local server is needed. For devices without WebGL, use the [2D view](https://frenzsociety.vercel.app/?view=2d).
 
-```bash
-npm start
-```
+Browser saves are separate for each address. To move a town from a local preview, choose **Settings → Download save** in the old game, then **Settings → Load save** on the live site.
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Use the same browser and address each time to keep local saves together. The game needs no package install. The layers icon opens **Map tools**. Choose **Use 2D map** there, or open the [2D view](http://127.0.0.1:8000/?view=2d) to skip WebGL at startup.
+[Try a practice town](https://frenzsociety.vercel.app/?demo=1) to explore without touching your saved town. Practice sessions start over on reload.
+
+### Take a walk
+
+Choose **Follow** beside the suggested resident to start watching someone in town. The camera lowers as it approaches. **Walking pace** temporarily sets the whole scene to 0.3×. You can switch it off on the follow panel, choose a different speed, or return to the previous view. Following from the resident list keeps a paused game paused.
+
+Open **Profile** to see up to three personal moments from the town journal. Only recorded lines appear. Old moments disappear when they leave the journal. Use **Map → Cinematic** to hide controls and tap the map to bring them back.
 
 ### Catch a moment
 
-Press **Resume** on a restored town. At normal speed an hour takes about 28 seconds of active play. Switching to a hidden tab freezes the simulation. Use normal speed to watch trips and conversations unfold. The hour and day shortcuts skip travel.
+Press **Resume** on a restored town. At normal speed an hour takes about 28 seconds of active play. Switching to a hidden tab freezes the simulation. Use normal speed to watch the day unfold. Use walking pace to study a trip up close. The hour and day shortcuts skip travel.
 
 - Choose **Watch** on a live alert to follow the resident. Once a scene ends, **Read** opens the saved account.
 - Open **Journal → Highlights** to find the latest 60 highlights, including missed alerts. Filter by topic or unread status, expand a conversation or follow someone involved.
 - Enable **Pause on robberies and casino results** in Highlights to stop the clock at a robbery threat or a casino result. Press **Resume** when you're ready.
-- Choose **Map tools → Bus** to follow the driver. Tap a rider's name on the follow card to stay with them when they get off. **Map tools → Casino** takes you to the casino.
+- Choose **Map → Bus** to follow the driver. Tap a rider's name on the follow card to stay with them when they get off. **Map → Casino** takes you to the casino.
 
 ### Your first day
 
-1. **Watch someone work.** Click a living resident on the map or choose one in **Residents**. The camera follows them, and the follow card shows their needs and activity. Open **Profile** for details such as their job, household and relationships.
-2. **Look inside the café.** Use **Map tools → Café**, then select the building to inspect it. Watch orders move from the counter to the kitchen and tables as time passes.
+1. **Watch someone work.** Click a living resident on the map or choose one in **Residents**. The camera follows them, and the follow card shows their activity. Open **Profile** for needs, work, relationships and recent memories.
+2. **Look inside the café.** Use **Map → Café**, then select the building to inspect it. Watch orders move from the counter to the kitchen and tables as time passes.
 3. **Pick a town goal.** Open **Town** to see current housing, meal, happiness and friendship goals. The progress changes as residents go through their day.
 4. **Expand the neighborhood.** Open **Build**, choose a home, office, school or church, and select a lot. Green means the lot is clear. Use **Find open lot** for a suggestion, then confirm with **Build here**. Construction is free in the current sandbox. You can also choose **Welcome a neighbor** in the Build panel.
 5. **See what changed.** Let time run or step forward, then inspect a building or open **Journal**. Check who moved in, where people are working, or what happened while you were following someone.
@@ -84,7 +88,10 @@ People and vehicles can overlap in tight spaces. Home finishes change the look o
 
 ## Project setup and testing
 
+For local development only, use Node.js 18 or later. No package installation is required.
+
 ```bash
+npm start      # Preview local changes at http://127.0.0.1:8000/
 npm test       # Run the regression suite
 npm run build  # Prepare the static game in dist/
 ```

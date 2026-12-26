@@ -1,5 +1,8 @@
 import { WORLD, roomSize } from "../spaces.js";
 import { STREETS, buildingBounds, intersects, toPixels } from "../layout.js";
+import { BUS_STOPS } from "../transit.js";
+import { bicycle } from "./vehicles.js";
+import { bough, whorl, spray as leafSpray } from "./foliage.js";
 
 const TAU = Math.PI * 2;
 const iron = "#293e41",
@@ -8,11 +11,11 @@ const iron = "#293e41",
   cream = "#fff3d6";
 const wood = "#a76643",
   timber = "#694536",
-  aqua = "#55b8bd",
+  aqua = "#518c91",
   spray = "#ade3df";
-const rose = "#e45c56",
-  sage = "#56917a",
-  honey = "#efaa43";
+const rose = "#bf584c",
+  sage = "#487762",
+  honey = "#d39949";
 const { width: W, height: H } = WORLD;
 
 // Coordinate seeds keep distant gardens and trees intact when a new lot is built.
@@ -297,17 +300,17 @@ function plaza(k, x, z, parcel) {
         marketStall(k, u, v + end * 30, side < 0 ? (end < 0 ? honey : rose) : end < 0 ? sage : "#5a81ae");
       }
     });
-    parcel(x + side * 46, z + 148, 36, 156, (u, v) => {
-      k.box(u, 0.2, v, 36, 0.4, 156, "#c5c199");
-      k.box(u, 0.51, v, 32, 0.8, 153, "#86a34e");
+    parcel(x + side * 46, z + 132, 36, 124, (u, v) => {
+      k.box(u, 0.2, v, 36, 0.4, 124, "#b7ad88");
+      k.box(u, 0.51, v, 32, 0.8, 121, "#6e8f51");
       for (const end of [-1, 1]) {
-        lantern(k, u - side * 14, v + end * 73);
-        flowerBox(k, u, v + end * 47, true, side < 0 ? rose : honey);
-        shrubs(k, u, v + end * 22, end > 0 ? cream : "#cc7fb9");
+        lantern(k, u - side * 14, v + end * 55);
+        flowerBox(k, u, v + end * 41, true, side < 0 ? rose : honey);
+        shrubs(k, u, v + end * 17, end > 0 ? cream : "#cc7fb9");
       }
       bench(k, u - side * 11, v, (-side * Math.PI) / 2);
-      for (let i = -5; i <= 5; i++)
-        k.ball(u + side * 12, 4.4, v + i * 14, 6, 7.4, 8.5, i % 2 ? "#538436" : "#608d39");
+      for (let i = -4; i <= 4; i++)
+        k.ball(u + side * 12, 4.4, v + i * 13, 6, 7.4, 8.5, i % 2 ? "#4d743b" : "#587b42");
     });
     for (const j of [-1, 1]) {
       shrubs(k, x + side * 49, z + j * 49, j < 0 ? "#f4a162" : "#d96177");
@@ -338,49 +341,72 @@ function cemetery(k, x, z) {
   k.box(x, 5, z - 54, 141, 10, 4, "#a59e8b");
 }
 
-// Each crown has a shaded underside and a warmer, sunlit top. Adjacent trees
-// share a habitat, with a pulse of blossom and early gold on residential lots.
+// Understory, mature leaves, new growth and a few brighter tips.
 const leaves = [
-  ["#426a37", "#67983e", "#8eb548"],
-  ["#306744", "#478550", "#80a952"],
-  ["#5c7f3a", "#8eac43", "#b3c957"],
-  ["#356e4a", "#53905b", "#6fa852"],
-  ["#b05e56", "#e88078", "#f8a794"],
-  ["#a97629", "#e9a938", "#f2c64c"],
-  ["#1d5646", "#236952", "#3c845a"],
-  ["#264f45", "#387455", "#619154"],
+  ["#304e39", "#55774a", "#81994e", "#adc06b"],
+  ["#233f37", "#3f6a50", "#638a5b", "#91ab67"],
+  ["#45583c", "#74844d", "#98a660", "#bcc57b"],
+  ["#2b483f", "#476958", "#6c8e69", "#94ac72"],
+  ["#79493e", "#ad6258", "#d88c79", "#f3bd91"],
+  ["#76412b", "#ae7136", "#cf9441", "#e7b65c"],
+  ["#193d38", "#255449", "#406c59", "#598062"],
+  ["#233e3b", "#345b50", "#4b7362", "#719069"],
 ];
 
 function tree(k, x, z, r, species, far = false) {
-  const [dark, mid, light] = leaves[species];
-  const lift = r * (0.91 + noise(x, z, 1) * 0.55);
-  const stem = species === 2 ? "#b0a079" : "#79513d";
+  const [dark, mid, light, tips] = leaves[species];
+  const lift = r * (0.87 + noise(x, z, 1) * 0.77);
+  const stem = species === 2 ? "#a69777" : "#624939";
   const yaw = noise(x, z) * TAU;
-  k.cylinder(x, lift * 0.79, z, r * 0.063, r * 0.126, lift * 1.58, stem, 6, yaw);
+  const fir = species >= 6;
+  const lean = (noise(x, z, 31) - 0.5) * (fir ? 0.09 : 0.24);
+  const dx = Math.sin(yaw) * lift * Math.tan(lean), dz = Math.cos(yaw) * lift * Math.tan(lean);
+  k.cylinder(x + dx * .7, lift * .7, z + dz * .7, r * .05, r * .1, lift * 1.4 / Math.cos(lean), stem, 6, yaw, lean);
   if (!far) k.shade(x, z, r * 1.4, r * 1.4, 0.25);
-  if (species >= 6) {
-    // Three skirts with overlapping tips keep firs dense even from street level.
-    const h = lift * 0.57;
-    k.cylinder(x, h + r * 0.6, z, 0, r, r * 1.8, dark, 8, yaw);
-    k.cylinder(x, h + r * 1.2, z, 0, r * 0.84, r * 1.82, mid, 8, yaw + 0.35);
-    k.cylinder(x, h + r * 1.89, z, 0, r * 0.59, r * 1.65, light, 8, yaw);
+  if (fir) {
+    // Rotate successive branch whorls so gaps admit light to the lower needles.
+    const count = far ? 2 : 5;
+    const rise = r * (2.38 + .53 * noise(z, x, 6));
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const width = r * (1 - t * (far ? .38 : .61)) * (.92 + .12 * noise(x, z, i + 3));
+      const h = lift * .57 + rise * t * (far ? .4 : .69);
+      const tint = i === 0 ? dark : t < .72 ? mid : species === 7 && !far && i === 4 ? tips : light;
+      k.model(whorl, x + dx * (.6 + t), h, z + dz * (.6 + t), width,
+        rise * (far ? .62 : .44 - t * .12), width * .91, tint, yaw + i * 2.4, lean);
+    }
     return;
   }
+  const u = x + dx, v = z + dz;
   if (far) {
-    k.ball(x, lift + r * 0.37, z, r, r * 0.87, r, dark);
-    k.ball(x + r * 0.15, lift + r * 0.85, z, r * 0.85, r * 0.92, r * 0.8, mid);
+    k.model(bough, u, lift + r * .5, v, r, r * 1.14, r * .94, mid, yaw, lean);
     return;
   }
-  k.ball(x, lift, z, r * 0.74, r * 0.69, r * 0.77, dark);
-  for (let i = 0; i < 4; i++) {
-    const a = yaw + i * 1.57;
-    const u = x + Math.sin(a) * r * 0.47,
-      v = z + Math.cos(a) * r * 0.47;
-    const radius = r * (0.49 + noise(x, z, i + 3) * 0.27);
-    if (i % 2 === 0) k.beam(x, lift * 0.46, z, u, lift * 1.04, v, r * 0.102, stem);
-    k.ball(u, lift + r * (0.16 + 0.14 * i), v, radius, r * 0.71, radius, i === 3 ? light : mid);
+  const slender = species === 2 || species === 3;
+  const span = r * (slender ? .78 : 1) * (.91 + noise(z, x, 34) * .13);
+  const height = r * (slender ? 1.12 : .83) * (.9 + .22 * noise(z, x, 41));
+  k.model(bough, u, lift, v, span * .75, height * .69, span * .74, dark, yaw);
+  // Trace forks into offset branch tips. The first branches spread low and
+  // wide, while the final two fold over the crown, leaving an uneven skyline.
+  for (let i = 0; i < 7; i++) {
+    const a = yaw + i * 2.4 + noise(x, z, i + 10) * .34;
+    const spread = span * (.44 + .25 * noise(x, z, i + 22)) * (i < 5 ? 1 : .45);
+    const bx = u + Math.sin(a) * spread, bz = v + Math.cos(a) * spread;
+    const by = lift + height * (i * .16 + noise(x, z, i + 8) * .2);
+    const radius = span * (.49 + noise(x, z, i + 3) * .19);
+    const depth = height * (.48 + noise(z, x, i + 4) * .22);
+    if (i < 4) k.beam(x + dx * .5, lift * .5, z + dz * .5, bx, by, bz, r * .083, stem);
+    const sunward = Math.cos(a) - Math.sin(a) > .4;
+    const tint = i >= 5 || (i > 1 && sunward) ? light : mid;
+    k.model(bough, bx, by, bz, radius, depth, radius * .87, tint, a, -.19, lean);
+    // Short, individually angled sprays break up the silhouette at street scale.
+    for (const side of [-1, 1]) {
+      const angle = a + side * .58;
+      k.model(leafSpray, bx + radius * .6 * Math.sin(angle), by + depth * (side > 0 ? .34 : .58),
+        bz + radius * .6 * Math.cos(angle), radius * .45, depth * .36, radius * .59,
+        sunward && side < 0 ? tips : tint, angle, -.13, side * .18);
+    }
   }
-  k.ball(x, lift + r * 0.84, z, r * 0.68, r * 0.72, r * 0.65, light);
 }
 
 function streetscape(k, parcel) {
@@ -441,24 +467,69 @@ function streetscape(k, parcel) {
         }
       }
   }
-  for (const [x, z] of [
-    [300, 400],
-    [655, 860],
-    [1290, 400],
-    [1540, 860],
-    [1820, 860],
-  ]) {
-    parcel(x, z, 64, 30, () => {
-      k.box(x, 0.6, z, 60, 1.2, 32, stone);
-      k.box(x, 11, z - 12, 49, 21, 1.2, "#92baba");
-      for (const dx of [-25, -10, 10, 25]) k.box(x + dx, 13, z - 12, 2.2, 26, 2.2, iron);
-      k.box(x, 25, z, 57, 2, 30, "#478d89", 0, -0.13);
-      k.box(x, 26.8, z + 14, 58, 3, 2, iron);
-      k.box(x + 17.5, 16, z - 10.8, 11, 10, 1, cream);
-      k.box(x + 17.5, 19, z - 10.2, 10, 2, 0.3, rose);
-      bench(k, x - 6, z - 5);
-    });
+}
+
+// Follow the real Café stop. The path up to the fountain and both travel
+// lanes stay clear, even if an imported town has a different street frontage.
+function parkStreet(k, parcel) {
+  const { x, y: z } = BUS_STOPS.find(stop => stop.side === "north").curb;
+  // The boarding strip is worn through beside the door, not at every stop.
+  k.shade(x, z + 1, 21, 10, 0.22, 1.05);
+  for (let i = 0; i < 25; i++) {
+    const a = i * 2.4, radius = Math.sqrt(i);
+    const u = x + 2.95 * radius * Math.cos(a), v = z + 1.35 * radius * Math.sin(a);
+    k.ball(u, 1, v, 6.5 - radius, 0.064 + i * 0.002, 3.7 - radius * 0.57,
+      i % 5 ? "#aca08c" : "#b7ad98");
   }
+  // Glazed, bent-metal shelter, with a ribbed copper roof and a lit timetable.
+  parcel(x - 45, z - 25, 66, 30, (u, v) => {
+    const pine = "#1a3935", copper = "#487c73";
+    k.box(u, 0.57, v, 66, 1.14, 30, "#b3a68e");
+    for (let i = -3; i <= 3; i++) k.box(u + i * 9, 1.15, v, 8.6, 0.28, 28, stone);
+    k.box(u, 12.8, v - 11, 57, 22, 1.2, "#678285");
+    for (const dx of [-28, -11, 8, 28]) {
+      k.box(u + dx, 15, v - 11, 2, 30, 2, pine);
+      k.box(u + dx, 4.4, v - 11, 3, 6, 3, iron);
+    }
+    for (const h of [5, 22]) k.box(u, h, v - 10.3, 55, 1.2, 1, pine);
+    for (const side of [-1, 1]) {
+      const edge = u + 28 * side;
+      k.box(edge, 15, v + 10, 2.1, 30, 2.1, pine);
+      k.box(edge, 4.2, v + 10, 3.2, 6, 3.2, iron);
+      k.box(edge, 6.9, v + 10, 3.4, 0.85, 3.4, brass);
+      k.beam(edge, 19, v + 10, edge, 28, v + 1, 1.25, pine);
+      k.box(edge, 9, v, 1.4, 1.4, 20, pine);
+      k.box(u, 30, v + side * 9, 64, 1.8, 10.5, copper, 0, side * 0.36);
+      for (let i = -3; i <= 3; i++)
+        k.box(u + 10 * i, 31, v + side * 9, 0.9, 1, 10.8, pine, 0, side * 0.36);
+    }
+    k.box(u, 31.7, v, 64, 1.8, 9, "#759694");
+    for (let i = -3; i <= 3; i++) k.box(u + 10 * i, 32.6, v, 0.85, 1, 9, pine);
+    k.box(u, 28, v + 14, 64, 2.7, 1.4, pine);
+    k.box(u, 28.9, v + 14.6, 64, 0.54, 0.5, brass);
+    k.box(u, 27, v + 15, 43, 9, 1.6, pine);
+    k.sign(u, 27, v + 15.9, 42, 8.5, "PARK STREET", pine, cream, 0, true);
+    k.box(u + 17, 14.5, v - 9, 13, 14, 1, cream);
+    k.box(u + 17, 20, v - 8.4, 12, 2.3, 0.4, rose);
+    for (let i = 0; i < 5; i++) {
+      k.box(u + 13, 17 - i * 1.8, v - 8.3, 1.5, 0.85, 0.3, copper);
+      k.box(u + 18, 17 - i * 1.8, v - 8.3, i % 2 ? 7 : 5, 0.52, 0.3, iron);
+    }
+    k.glass(u + 16, 25, v - 7, 15, 1.6, 3, "#fff0ba");
+    bench(k, u - 9, v - 4);
+    k.shade(u - 8, v - 3, 21, 10, 0.4, 1.34);
+  });
+  parcel(x + 32, z - 21, 37, 17, (u, v) => {
+    k.box(u, 0.5, v, 37, 1, 17, "#ad9f87");
+    for (const dx of [-15, 15]) {
+      k.box(u + dx, 5, v - 2, 1.3, 10, 1.3, iron);
+      k.box(u + dx, 1.5, v - 2, 3, 1.1, 3, iron);
+    }
+    k.box(u, 9.8, v - 2, 31, 1.3, 1.4, iron);
+    k.at(u, 1, v + 0.5, Math.PI * 0.48, 1.07);
+    bicycle(k, rose, 1.4);
+    k.resetOrigin();
+  });
 }
 
 function wharf(k, x, z, side, color) {
@@ -587,6 +658,30 @@ function pond(k, x, z) {
 
 function terrace(k, x, z) {
   k.box(x, 0.25, z, 112, 0.5, 128, "#d5c19f");
+  if (x > W / 2) {
+    // A shaded court and trellis across the café's delivery lane.
+    for (const side of [-1, 1]) {
+      k.box(x, 1.5, z + side * 42, 94, 3, 28, timber);
+      k.box(x, 3.1, z + side * 42, 90, 1, 25, "#6e7950");
+      for (const dx of [-39, 39]) {
+        for (const dz of [31, 53])
+          k.box(x + dx, 15, z + dz * side, 2.2, 30, 2.2, timber);
+        k.box(x + dx, 30, z + side * 42, 4, 2, 36, timber);
+      }
+      for (const dz of [31, 53]) k.box(x, 30.8, z + side * dz, 86, 2.2, 2.3, timber);
+      for (let i = -6; i <= 6; i++) {
+        k.box(x + 7 * i, 32, z + side * 42, 2.6, 1.8, 34, wood);
+        if (i > -2 && i < 3) continue;
+        const v = z + side * (49 - 9 * noise(x, i));
+        k.ball(x + 7 * i, 33, v, 8, 4, 13, i % 3 ? "#476841" : "#698343");
+        k.ball(x + 7 * i, 34, v + side * 11, 3, 3, 4, i % 3 ? "#bd8ca8" : cream);
+      }
+      for (const dx of [-26, 0, 26]) shrubs(k, x + dx, z + side * 42, side > 0 ? cream : rose);
+      bench(k, x + side * 18, z + side * 22, side > 0 ? Math.PI : 0);
+      lantern(k, x - side * 47, z + side * 25);
+    }
+    return;
+  }
   for (const i of [-1, 1])
     for (const j of [-1, 1]) {
       const u = x + 25 * i,
@@ -609,21 +704,54 @@ function terrace(k, x, z) {
 }
 
 function court(k, x, z) {
-  k.box(x, 0.4, z, 151, 0.8, 94, "#488c71");
-  k.box(x, 0.86, z, 128, 0.2, 63, "#538b9a");
+  const worn = z > STREETS.horizontal[1];
+  const stripe = worn ? "#cec4ac" : cream;
+  k.box(x, 0.4, z, 151, 0.8, 94, worn ? "#857f62" : "#537d66");
+  k.box(x, 0.86, z, 128, 0.2, 63, worn ? "#848c80" : "#578394");
   for (const i of [-1, 1]) {
-    for (const offset of [31, 23]) k.box(x, 1, z + i * offset, 128, 0.1, 1, cream);
-    k.box(x + i * 64, 1, z, 1, 0.1, 63, cream);
-    k.box(x + i * 36, 1, z, 1, 0.1, 46, cream);
+    for (const offset of [31, 23]) k.box(x, 1, z + i * offset, 128, 0.1, 1, stripe);
+    k.box(x + i * 64, 1, z, 1, 0.1, 63, stripe);
+    k.box(x + i * 36, 1, z, 1, 0.1, 46, stripe);
     k.box(x, 4.6, z + i * 33, 1.2, 9, 1.2, iron);
     for (const dz of [-40, 0, 40]) k.box(x + i * 74, 9, z + dz, 1.3, 18, 1.3, iron);
     for (const h of [4, 11, 17]) k.box(x + i * 74, h, z, 1, 0.8, 80, iron);
   }
-  k.box(x, 1, z, 73, 0.1, 1, cream);
+  k.box(x, 1, z, 73, 0.1, 1, stripe);
+  if (worn) {
+    // Scuffs at the service line and an unpainted brace at the east end.
+    for (let j = 0; j < 34; j++) {
+      const u = x + (j % 2 ? 1 : -1) * (54 + noise(j, z) * 11);
+      const v = z + 32 * (noise(j, x) - 0.5);
+      k.box(u, 1.08 + j * 0.001, v, 2 + noise(j, v) * 6, 0.04, 1.5,
+        j % 3 ? "#9a9981" : "#777d69", noise(j, u) - 0.5);
+    }
+    for (const offset of [2, 37]) k.box(x + 75, 9, z + offset, 1.6, 18, 1.8, "#a9825b");
+    k.beam(x + 76, 3, z + 2, x + 76, 16, z + 37, 1.4, "#b5a182");
+  }
   for (let i = -30; i <= 30; i += 3) k.box(x, 4, z + i, 0.52, 6, 0.52, iron);
   for (const h of [2.5, 5]) k.box(x, h, z, 0.6, 0.6, 66, iron);
   k.box(x, 7, z, 1.2, 1, 66, cream);
   k.ball(x - 57, 2, z + 22, 1, 1, 1, "#ede864");
+}
+
+function orchard(k, x, z) {
+  const age = noise(x, z);
+  for (const row of [-1, 1]) {
+    for (const col of [-1, 0, 1]) {
+      const u = x + 31 * col, v = z + 22 * row;
+      const r = 9 + age * 4 + noise(u, v) * 5;
+      tree(k, u, v, r, row > 0 ? 1 : 2);
+      for (let i = 0; i < 5; i++) {
+        const a = 0.8 * i - 1.2;
+        k.ball(u + Math.sin(a) * 0.9 * r, r * (1.4 + noise(u, v, i) * 0.55),
+          v + Math.cos(a) * 0.9 * r, 1.5, 1.8, 1.5, i % 3 ? "#b44b37" : honey);
+      }
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (const dx of [-40, 0, 40]) k.box(x + dx, 5, z + 43 * side, 2.5, 10, 2.5, timber);
+    for (const y of [3, 8]) k.box(x, y, z + 43 * side, 81, 1.3, 1.3, wood);
+  }
 }
 
 function garden(k, x, z) {
@@ -763,6 +891,8 @@ function gardens(k, parcel, ponds) {
         [1347, 772],
       ],
     ],
+  ]);
+  group(orchard, 102, 102, [
     [
       588,
       788,
@@ -784,8 +914,8 @@ function gardens(k, parcel, ponds) {
         [1348, 1299],
       ],
     ],
-    [2060, 234],
   ]);
+  group(pavilion, 102, 102, [[2060, 234]]);
   group(terrace, 112, 128, [
     [
       883,
@@ -824,6 +954,9 @@ function gardens(k, parcel, ponds) {
         [1194, 415],
       ],
     ],
+    // A shade orchard replaces the second court by the east office.
+  ]);
+  group(orchard, 102, 102, [
     [
       1540,
       646,
@@ -833,6 +966,8 @@ function gardens(k, parcel, ponds) {
         [1453, 709],
       ],
     ],
+  ]);
+  group(court, 154, 96, [
     [
       576,
       1335,
@@ -884,7 +1019,7 @@ function yards(k, buildings, parcel) {
     const { x, y: z } = toPixels(b),
       [w, d] = roomSize(b);
     for (const side of [-1, 1]) {
-      const front = z + d / 2 + 29;
+      const front = z + d / 2 + 29 + (b.type === "home" ? 10 * noise(x, z, 31) : 0);
       const center = x + side * (w / 2 - 22);
       const bloom = side === -1 ? rose : noise(x, z) > 0.5 ? "#c588d3" : honey;
       parcel(center, front, 47, 18, (u, v) => {
@@ -947,13 +1082,18 @@ function greenery(k, buildings, parcel) {
       }
     }
   }
+  // Avenue trees were planted a block at a time. Leave newer rows sparse.
+  function avenueRadius(x, z, i) {
+    const age = noise(Math.floor(x / 350), Math.floor(z / 310), i);
+    return 9 + 9 * age + 5 * noise(x, z, i);
+  }
   for (const x of STREETS.vertical) {
     for (let z = 70; z < H; z += 58)
-      for (const i of [-1, 1]) plant(x + i * 71, z + 15 * i, 13 + 7 * noise(x, z, i), i + 1);
+      for (const i of [-1, 1]) plant(x + i * 71, z + 15 * i, avenueRadius(x, z, i), i + 1);
   }
   for (const z of STREETS.horizontal) {
     for (let x = 135; x < W; x += 59)
-      for (const i of [-1, 1]) plant(x + 17 * i, z + i * 71, 13 + 7 * noise(x, z, i), i === 1 ? 1 : 0);
+      for (const i of [-1, 1]) plant(x + 17 * i, z + i * 71, avenueRadius(x, z, i), i === 1 ? 1 : 0);
   }
   // Distinct clusters around a few seed trees create glades. Beyond town, use
   // larger and simpler canopies to form a forest at the edge of the camera.
@@ -988,6 +1128,7 @@ function greenery(k, buildings, parcel) {
 
 export function buildLandscape(kit, buildings, paths) {
   const parcel = makeParcels(kit, buildings, paths);
+  parkStreet(kit, parcel);
   for (const b of buildings) {
     const { x, y: z } = toPixels(b);
     if (b.type === "square") plaza(kit, x, z, parcel);

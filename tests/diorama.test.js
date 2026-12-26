@@ -116,3 +116,34 @@ test("resident visibility follows the roof at the physical location, including w
   assert.equal(draw().length, 0);
   release(kit.group);
 });
+
+test("passing traffic uses the scenery sightline only when tracking a pedestrian up close", () => {
+  const pedestrians = batch(true), traffic = batch(true);
+  const people = ["walker","driver","passenger"].map(id => ({id, alive:true, status:"Traveling"}));
+  const motion = {
+    walker: {x:57, y:30, pose:"walking"},
+    driver: {x:57, y:31, vehicle:"bus", facing:"west"},
+    passenger: {x:57, y:31, vehicle:"passenger", facing:"west"},
+  };
+  const state = {people,motion,followId:"walker"};
+  const draw = scale => drawLife(pedestrians,state,[],()=>true,null,[],scale,traffic);
+  const count = group => group.children.reduce((n,m) => n+m.count,0);
+  const previous = structuredClone(motion);
+  const picks = draw(6);
+  assert.equal(traffic.group.visible,true);
+  assert.ok(verify(traffic.group)>100);
+  const total = count(traffic.group)+count(pedestrians.group);
+  state.followId = "passenger";
+  assert.deepEqual(draw(6),picks);
+  assert.equal(traffic.group.visible,false);
+  assert.equal(count(pedestrians.group),total);
+  state.followId = "walker";
+  draw(.8);
+  assert.equal(traffic.group.visible,false);
+  draw(6);
+  assert.equal(traffic.group.visible,true);
+  assert.equal(count(traffic.group)+count(pedestrians.group),total);
+  assert.deepEqual(motion,previous);
+  release(pedestrians.group);
+  release(traffic.group);
+});

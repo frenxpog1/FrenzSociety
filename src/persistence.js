@@ -60,6 +60,12 @@ function unique(items, label) {
     fail(`The save has duplicate ${label}.`);
 }
 const optionalId = (x) => (x == null ? null : id(x));
+function incidentRef(item) {
+  if (item.incidentId == null) return {};
+  if (typeof item.incidentId !== 'string' || !/^[-a-zA-Z0-9_]{1,200}$/.test(item.incidentId))
+    fail('Invalid incident reference.');
+  return { incidentId: item.incidentId };
+}
 function job(x, places) {
   if (x == null) return null;
   if (!isObject(x)) fail("Invalid job.");
@@ -314,6 +320,7 @@ export function decodeSnapshot(raw) {
       motion[p.id] = value;
     }
   const log = array(t.eventLog || [], 40, "event log").map((e) => ({
+    ...incidentRef(e),
     stamp: string(e.stamp, 60),
     message: string(e.message, 1500),
   }));
@@ -339,6 +346,7 @@ export function decodeSnapshot(raw) {
   const moments = array(t.moments ?? [], 60, 'story list').map(e => {
     if (!isObject(e) || !kinds.includes(e.kind)) fail("Invalid journal story.");
     const story = {
+      ...incidentRef(e),
       id: id(e.id), kind:e.kind, title:string(e.title,150), detail:string(e.detail,1500),
       day:number(e.day,1,1e8,'story day'), hour:number(e.hour,0,23,'story hour'),
       read:e.read === true, urgent:e.urgent === true,
@@ -377,6 +385,24 @@ export function decodeSnapshot(raw) {
     hour = number(t.hour, 0, 23, "hour");
   if (!Number.isInteger(day) || !Number.isInteger(hour))
     fail("Invalid town clock.");
+  const crimeEncounters = decodeCrimeEncounters(t.crimeEncounters, people, places);
+  for (const c of crimeEncounters) {
+    // Older v1 saves lack case timestamps. Match only a recent threat at the
+    // same coordinates for the same participants, never a casino loss or a
+    // previous day's log entry. At 30×, the 25-second scene cap spans <5 hours.
+    const now = day * 24 + hour;
+    if (c.startedDay == null) {
+      const report = c.phase !== 'approach' && moments.find(m =>
+        m.kind === 'crime' && m.outcome === 'threat' && !m.incidentId &&
+        m.personId === c.victimId && m.otherId === c.robberId &&
+        m.x === c.x && m.y === c.y &&
+        now - (m.day * 24 + m.hour) >= 0 && now - (m.day * 24 + m.hour) <= 5);
+      if (report) report.incidentId = c.id;
+      c.startedDay = report?.day ?? day;
+      c.startedHour = report?.hour ?? hour;
+    }
+    if (c.startedDay * 24 + c.startedHour > now) fail('Invalid incident start time.');
+  }
   const speed = number(t.speed, 0.5, 30, "speed");
   if (![0.5, 1, 3, 10, 30].includes(speed))
     fail("Unsupported simulation speed.");
@@ -401,7 +427,7 @@ export function decodeSnapshot(raw) {
       people,
       relationships,
       motion,
-      crimeEncounters: decodeCrimeEncounters(t.crimeEncounters, people, places),
+      crimeEncounters,
       pendingCrimeDeaths: array(t.pendingCrimeDeaths || [], 100, 'pending deaths').map(value => {
         if (!people.some(p => p.id === value && !p.alive)) fail('Invalid pending death.');
         return value;

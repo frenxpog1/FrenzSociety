@@ -5,6 +5,8 @@ import * as T from "../vendor/three.module.min.js";
 // instance attributes. Neither scenery nor moving parts need a scene node apiece.
 const geometries = new Map();
 function geometry(key) {
+  // Authored shared meshes participate in the same instance pools as primitives.
+  if (key.isBufferGeometry) return key;
   if (!geometries.has(key)) {
     let shape;
     if (key === "ball") shape = new T.IcosahedronGeometry(1, 1);
@@ -42,7 +44,9 @@ export function palette() {
   const radial = glowTexture();
   return {
     paint: new T.MeshLambertMaterial(),
-    glass: new T.MeshLambertMaterial({ emissive: "#ffb550", emissiveIntensity: 0 }),
+    glass: new T.MeshLambertMaterial({ emissive: "#ffbd73", emissiveIntensity: 0 }),
+    lamp: new T.MeshLambertMaterial({ emissive: "#ffc36d", emissiveIntensity: 0 }),
+    unlit: new T.MeshLambertMaterial(),
     shade: new T.MeshBasicMaterial({ map: radial, transparent: true, opacity: 0.42, depthWrite: false }),
     light: new T.MeshBasicMaterial({
       map: radial,
@@ -62,14 +66,16 @@ export function makeKit(materials, dynamic = false) {
   const group = new T.Group(),
     pools = new Map();
   const origin = new T.Object3D();
+  const parents = [];
+  let depth = 0;
   let useOrigin = false;
   function put(kind, shape, paint) {
     // Large tree populations are grouped by district for camera culling.
     const region =
-      !dynamic && shape === "ball" && (Math.abs(token.position.x) > 160 || Math.abs(token.position.z) > 160)
+      !dynamic && (shape === "ball" || shape.userData?.foliage) && (Math.abs(token.position.x) > 160 || Math.abs(token.position.z) > 160)
         ? Math.floor(token.position.x / 520) + "," + Math.floor(token.position.z / 520)
         : "";
-    const key = kind + ":" + shape + ":" + region;
+    const key = kind + ":" + (shape.isBufferGeometry ? shape.id : shape) + ":" + region;
     let pool = pools.get(key);
     if (!pool) {
       pool = { n: 0, shape, kind, matrices: [], colors: [] };
@@ -103,7 +109,7 @@ export function makeKit(materials, dynamic = false) {
     token.quaternion.setFromUnitVectors(dy, direction.normalize());
     put("paint", "box", paint);
   }
-  function sign(x, y, z, w, h, text, bg, fg, ry = 0) {
+  function sign(x, y, z, w, h, text, bg, fg, ry = 0, enamel = false) {
     const canvas = document.createElement("canvas");
     canvas.width = 384;
     canvas.height = Math.max(48, Math.round((384 * h) / w));
@@ -113,7 +119,13 @@ export function makeKit(materials, dynamic = false) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = fg;
-    ctx.font = "800 " + Math.round(canvas.height * 0.68) + "px system-ui, sans-serif";
+    if (enamel) {
+      ctx.strokeStyle = "#cda668";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+    }
+    ctx.font = "bold " + Math.round(canvas.height * 0.68) +
+      (enamel ? "px Georgia, serif" : "px system-ui, sans-serif");
     ctx.fillText(text, 192, canvas.height * 0.48, 344);
     const map = new T.CanvasTexture(canvas);
     map.colorSpace = T.SRGBColorSpace;
@@ -132,6 +144,30 @@ export function makeKit(materials, dynamic = false) {
     cylinder,
     beam,
     sign,
+    // Push a joint relative to the current frame. Reuse the tiny matrix stack
+    // so a crowd creates no per-bone Object3Ds, materials or GPU resources.
+    joint(x, y, z, twist = 0, tilt = 0, roll = 0, w = 1, h = 1, d = 1) {
+      (parents[depth++] ??= new T.Matrix4()).copy(origin.matrix);
+      token.position.set(x, y, z);
+      token.scale.set(w, h, d);
+      token.rotation.set(tilt, twist, roll, "YXZ");
+      token.updateMatrix();
+      origin.matrix.multiply(token.matrix);
+    },
+    endJoint() {
+      origin.matrix.copy(parents[--depth]);
+    },
+    model(shape, x, y, z, w, h, d, paint, ry, rx, rz) {
+      part("paint", shape, x, y, z, w, h, d, paint, ry, rx, rz);
+    },
+    // Profiles run from 0 at the upper joint to -1 at the lower joint.
+    limb(shape, from, to, width, paint) {
+      direction.set(from[0] - to[0], from[1] - to[1], from[2] - to[2]);
+      token.position.fromArray(from);
+      token.scale.set(width, direction.length(), width);
+      token.quaternion.setFromUnitVectors(dy, direction.normalize());
+      put("paint", shape, paint);
+    },
     start() {
       useOrigin = false;
       for (const p of pools.values()) p.n = 0;
@@ -143,6 +179,9 @@ export function makeKit(materials, dynamic = false) {
       origin.scale.setScalar(scale);
       origin.updateMatrix();
     },
+    resetOrigin() {
+      useOrigin = false;
+    },
     gable(x, y, z, w, rise, d, paint, ry) {
       part("paint", "gable", x, y, z, w, rise, d, paint, ry);
     },
@@ -150,10 +189,15 @@ export function makeKit(materials, dynamic = false) {
       part("paint", "ball", x, y, z, a, b, c, paint);
     },
     glass(x, y, z, w, h, d, paint, ry) {
-      part("glass", "box", x, y, z, w, h, d, paint, ry);
-      if (!dynamic && paint.toLowerCase() === "#fff0ba" && y > 12) {
-        part("light", "flat", x, 1.35, z, 112, 1, 112, "#ffad57");
-        part("light", "halo", x, y, z, 30, 30, 1, "#ffb452", yaw, -pitch);
+      const lamp = !dynamic && paint === "#fff0ba" && y > 12;
+      part(lamp && materials.lamp ? "lamp" : "glass", "box", x, y, z, w, h, d, paint, ry);
+      if (lamp) {
+        // Door sconces spill onto the steps. Lanterns cast a small warm spot
+        // over the curb, leaving the road in cool shadow.
+        const porch = y < 24;
+        part("light", "flat", x, porch ? 3.7 : 1.35, z + (porch ? 10 : 0),
+          porch ? 34 : 61, 1, porch ? 40 : 57, "#ffb368");
+        part("light", "halo", x, y, z, 14, 14, 1, "#ffbb75", yaw, -pitch);
       }
     },
     poolOfLight(x, z, w, d) {

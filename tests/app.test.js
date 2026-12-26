@@ -265,6 +265,7 @@ test('controller renders surrender, preserves jail on an hour skip, and clears e
   r.money=50;v.money=300;o.job={title:'Police Officer (Day)',name:'Police Officer (Day)',building:'police-1',starts:6,ends:18,wage:35,nextPromotion:null,daysToPromote:null};
   for(const [p,x]of [[r,698],[v,716],[o,670]])state.motion[p.id]={...toPercent(x,426),locationId:'town-square',route:[],facing:'east',pose:'idle'};
   assert.ok(startRobbery(state,r.id,v.id,buildings,()=>0));
+  const incidentId = state.crimeEncounters[0].id;
   advanceCrimes(state,.016,buildings,()=>0);
   advanceCrimes(state,.7,buildings,()=>0);
   advanceCrimes(state,.016,buildings,()=>0);
@@ -276,6 +277,11 @@ test('controller renders surrender, preserves jail on an hour skip, and clears e
   const prisoner=state.people.find(p=>p.id===r.id);
   assert.equal(prisoner.locationId,'jail-1');assert.equal(prisoner.jailHoursRemaining,71);
   assert.ok(state.recentEvents.some(e=>e.title==='Robber surrendered'));
+  const linked = state.eventLog.filter(e => e.incidentId === incidentId);
+  assert.equal(linked.length, 2, 'one approach and one outcome share an encounter ID');
+  assert.match(linked[0].message, /surrendered/);
+  assert.match(linked[1].message, /approaching/);
+  assert.equal(state.moments.filter(m => m.incidentId === incidentId && m.outcome === 'surrendered').length, 1);
   get('#restart').click();get('#confirmNewTown').click();
   assert.deepEqual(state.crimeEncounters,[]);assert.deepEqual(state.pendingCrimeDeaths,[]);
 });
@@ -366,6 +372,9 @@ test('hour skips leave residents working and live robberies reserve a victim onl
     stepTownTime(28000);
     assert.equal(state.crimeEncounters.length,1);
     assert.equal(state.crimeEncounters[0].victimId,victim.id);
+    const approaches = state.eventLog.filter(e => e.message.includes('is approaching'));
+    assert.equal(approaches.length, 1, 'the hourly controller must not duplicate the street report');
+    assert.equal(approaches[0].incidentId, state.crimeEncounters[0].id);
     assert.equal(state.people[1].status,'Being approached');
     assert.equal(state.people[2].status,'Working');
   }finally{Math.random=original;}
@@ -413,4 +422,39 @@ test('hidden and paused time preserve the remaining commute and bus on an explic
   assert.equal(state.hour,10);
   assert.equal(state.hourProgress,0);
   assert.equal(state.motion['person-9'].vehicle,'bus');
+});
+
+test('a map tap restores controls after entering cinematic view on touch screens', () => {
+  get('#restart').click();
+  get('#confirmNewTown').click();
+  get('#cinematic').click();
+  assert.equal(state.cinematic,true);
+  const canvas = get('#townMap').children[0];
+  const tap = {clientX:124, clientY:155, pointerId:91};
+  canvas.listeners.pointerdown(tap);
+  canvas.listeners.pointerup(tap);
+  assert.equal(state.cinematic,false);
+  assert.equal(state.followId,null);
+});
+
+test('the featured resident plays at walking pace and returning preserves the town speed', () => {
+  state.running=false;
+  state.speed=3;
+  drawWorld(71000);
+  const watch = get('#watchStreet');
+  assert.ok(watch.dataset.person);
+  watch.click();
+  drawWorld(71016);
+  assert.equal(state.running,true);
+  assert.equal(state.followId,watch.dataset.person);
+  assert.equal(get('#currentSpeed').textContent,'0.3×');
+  get('#walkPace').click();
+  drawWorld(71032);
+  assert.equal(get('#currentSpeed').textContent,'3×');
+  get('#walkPace').click();
+  get('#returnView').click();
+  drawWorld(71048);
+  assert.equal(state.followId,null);
+  assert.equal(state.speed,3);
+  assert.equal(get('#currentSpeed').textContent,'3×');
 });

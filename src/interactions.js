@@ -1,7 +1,7 @@
 // Social interactions and conversations
 import { buildings, gameConfig } from './constants.js';
 import { randomItem, clamp } from './utils.js';
-import { getPerson } from './people.js';
+import { recentSpeech } from './dialogue.js';
 import { getRelationship } from './relationships.js';
 
 export function getBuilding(id) {
@@ -144,227 +144,100 @@ export function updateRelationship(personA, personB, place, argued, relationship
   return { relation, updatedPeople: people };
 }
 
-export function chooseConversationTopic(a, b, place, relation, recentTopics = {}) {
-  const topics = ["plans", "town", "skills", "bus"];
-  const neighbors = [a, b];
-  const recent = new Set([...(recentTopics[a.id] ?? []), ...(recentTopics[b.id] ?? [])]);
-  const firstTime = topic => !recent.has(topic);
-  const here = {
-    home: "home", restaurant: "food", office: "work", school: "school",
-    church: "community", square: "community", graveyard: "grief",
-    cinema: "entertainment", mall: "entertainment", casino: "entertainment",
-  }[place.type];
-  if (here) topics.push(here, here);
-  // Give the people who just lived through something the first chance to
-  // mention it. Never assume a neighbor was robbed because they lack money.
-  if (neighbors.some(p => p.status === "Shaken after robbery") && firstTime("robbery")) return "robbery";
-  if (neighbors.some(p => p.status === "Mourning") && firstTime("grief")) return "grief";
-  if (neighbors.some(p => p.status === "Attending Wedding" || p.status === "Getting Married")
-      && firstTime("community")) return "community";
-  if (neighbors.some(p => p.sick)) topics.push("health", "health", "health");
-  if (neighbors.some(p => p.isChild)) topics.push("school", "school");
-  if (neighbors.some(p => p.job)) topics.push("work", "work");
-  if (neighbors.some(p => p.job?.title === "Bus Driver")) topics.push("bus");
-  if (neighbors.some(p => p.hunger > 55)) topics.push("food", "food");
-  if (neighbors.some(p => p.happiness < 35 || p.energy < 25)) topics.push("mood", "mood");
-  if (neighbors.some(p => !p.isChild && p.money < gameConfig.lowMoneyLine)) topics.push("money", "money");
-  if (!a.isChild && !b.isChild && (a.money < 80 || b.money < 80)) topics.push("economy");
-  if (relation.friendship >= gameConfig.friendThreshold) topics.push("friendship", "friendship");
-  if (!a.isChild && !b.isChild && (relation.couple || relation.romance >= gameConfig.crushThreshold))
-    topics.push("romance", "romance");
-  // The argument roll is resolved by the caller and changes the relationship.
-  // Selecting an extra argument here would contradict a friendly encounter.
-  const fresh = topics.filter(firstTime);
-  return randomItem(fresh.length ? fresh : topics);
-}
-
-export function conversationLinesForTopic(topic, a, b, place, relation) {
-  // Keep the speaker order fixed. A five-line exchange can start at either
-  // end of a question, depending on whose shift or concern is being discussed.
-  const lines = words => words.map((text, i) => ({ speaker: i % 2 ? b.name : a.name, text }));
-  const takingTurns = (subject, words) => lines(subject === a ? words.slice(0, 4) : words.slice(1));
-  const choose = (...options) => lines(randomItem(options));
-  switch (topic) {
-    case "work": {
-      const worker = a.job && b.job ? randomItem([a, b]) : a.job ? a : b;
-      const job = worker.job?.title || "";
-      if (job.includes("Cook")) return takingTurns(worker, [
-        "I can still smell garlic on my hands.", "What's cooking at the café?",
-        "Soup. I went a bit heavy on the pepper.", "Save me a bowl and a glass of water.",
-        "Make that two glasses.",
-      ]);
-      if (job.includes("Server")) return takingTurns(worker, [
-        "I finally got the hang of the tray.", "How many plates can you carry?",
-        "Three, if nobody opens the door.", "I'll get the door next time.",
-        "Deal. Watch out for the soup.",
-      ]);
-      if (job.includes("Police")) return takingTurns(worker, [
-        "My feet ache after a long patrol.", "Where do you start your rounds?",
-        "At the market. Everyone knows my name.", "Even the fruit seller?",
-        "Especially him. He saves me a pear.",
-      ]);
-      if (job === "Bus Driver") return takingTurns(worker, [
-        "I know every bump on that route.", "What's your favorite stop?",
-        "School. The kids wave as I turn in.", "You wave back, right?",
-        "Every time.",
-      ]);
-      if (job.includes("Analyst")) return takingTurns(worker, [
-        "I finally got the numbers to match.", "Did you find the missing receipt?",
-        "Under my keyboard the whole time.", "Check there first next time.",
-        "Next time I'm getting a spare folder.",
-      ]);
-      if (worker.job) return takingTurns(worker, [
-        "I took the stairs at work today.", "How's the view from your office?",
-        "I can see the market from my desk.", "That must be torture before lunch.",
-        "Especially when they're selling bread.",
-      ]);
-      return lines(["I'd love a job at the café.", "Cooking or waiting tables?",
-        "Cooking. I'm terrible with names.", "You do make a good omelet."]);
-    }
-    case "money":
-      return takingTurns(!a.isChild && (b.isChild || a.money <= b.money) ? a : b, [
-        "I keep counting the same few coins.", "Are you short for dinner?",
-        "A little. I'm stretching what I've got.", "Come over. I've got plenty of soup.",
-        "Thanks. I'll wash the bowls.",
-      ]);
-    case "food":
-      return choose(
-        ["Smell that?", "Onions frying at the café?",
-          "Now I'm hungry.", "Come on. Let's grab a table."],
-        ["What's good at the café?", "The soup, if you get the crusty bread.",
-          "Do they give you enough to dip?", "Ask for the end piece. Trust me."],
-        ["I'm thinking of trying the pie.", "Want to split a slice?",
-          "Only if I get the crispy bit.", "Fine. I get the last bite."],
-      );
-    case "mood":
-      return takingTurns(a.happiness + a.energy <= b.happiness + b.energy ? a : b, [
-        "It's been a rough day.", "Want to sit with me for a bit?",
-        "Yeah. I'm all talked out, though.", "That's fine. We can watch the boats.",
-        "I'd like that.",
-      ]);
-    case "health":
-      return takingTurns(a.sick ? a : b, [
-        "I'm still feeling lousy.", "Do you need anything from the market?",
-        "Some lemons would be nice.", "I'll leave them by your door.",
-        "Thanks. I'll put the kettle on.",
-      ]);
-    case "home":
-      return choose(
-        ["Was that the front door?", "Just the window rattling again.",
-          "I thought we fixed that.", "We fixed the other one."],
-        ["Where's my blue mug?", "By the sink. I chipped the handle.",
-          "You could've just told me.", "I was trying to find the little piece."],
-        ["Do you hear the church bells in here?", "Only with the window open.",
-          "Can we leave it open?", "Sure. I'll grab a blanket."],
-      );
-    case "school":
-      return choose(
-        ["See the clock on the school roof?", "I can read it from the swings.",
-          "Even upside down?", "That's how I know when to get off."],
-        ["Want to play tennis by the school?", "You serve. I'll chase the ball.",
-          "What if it goes over the fence?", "Then we both chase it."],
-      );
-    case "skills":
-      if (a.skill === "Cooking" || b.skill === "Cooking")
-        return takingTurns(a.skill === "Cooking" ? a : b, [
-          "I made a loaf of bread this morning.", "How do you get the crust so crisp?",
-          "I let it cool before I slice it.", "That takes more patience than I have.",
-          "I hide it under a towel.",
-        ]);
-      return choose(
-        ["Can you patch a bike tire?", "Sure. Bring it round.",
-          "Can you show me how?", "You do the work. I'll talk you through."],
-        ["I'm learning to draw the town.", "Start with the little blue roofs.",
-          "I keep getting the angles wrong.", "Then draw the trees in front."],
-      );
-    case "town":
-      return choose(
-        ["Did you see those little boats?", "The ones by the bridge?",
-          "I want to take one out at sunrise.", "I'll bring a thermos."],
-        ["I always turn too soon on Park Street.", "Look for the red mailbox.",
-          "Which one? There are three.", "Fair point. I'll walk you there."],
-        ["The best seat in town is by the pond.", "The bench under the trees?",
-          "You can hear the fountain from there.", "So that's where you hide."],
-      );
-    case "bus":
-      return choose(
-        ["Does the bus go past the café?", "Yes, just after East End.",
-          "Good. My feet are killing me.", "I'll wait with you."],
-        ["I almost missed the bus.", "What held you up?",
-          "The smell of bread from the café.", "At least you brought some, right?"],
-      );
-    case "friendship":
-      return relation.close
-        ? lines(["I saved you the corner piece.", "You remembered!",
-          "You always steal mine otherwise.", "And I'd do it again."])
-        : lines(["I was hoping I'd run into you.", "Everything all right?",
-          "Yeah. Just missed our walks.", "Let's go the long way home."]);
-    case "romance":
-      return relation.couple
-        ? lines(["Meet me by the fountain later?", "What's the occasion?",
-          "I miss taking you out.", "I'll wear the red scarf."])
-        : lines(["Want to get coffee sometime?", "Just the two of us?",
-          "That's what I was hoping.", "Then yes. By the window?"]);
-    case "argument":
-      if (place.type === "home") return lines(["You left the dishes again.", "I was about to do them.",
-        "You said that last night.", "Fine. Hand me the towel."]);
-      return choose(
-        ["You walked right past me.", "I was trying to catch the bus.",
-          "You could've waved.", "I didn't even see you."],
-        ["I waited by the fountain for ages.", "You said the bridge.",
-          "I said the bench by the fountain.", "Well, I waited too."],
-        ["Can I finish one sentence?", "You keep changing the subject.",
-          "Because you keep cutting in.", relation.enemy ? "Forget it. I'm going home." : "Okay. Go on."],
-      );
-    case "entertainment":
-      if (place.type === "casino") {
-        const winner = [a, b].find(p => p.status === "Won at the casino");
-        if (winner) return takingTurns(winner, [
-          "I can't believe I won.", "What will you do with the money?",
-          "Put some aside for rent.", "Good call. Want a walk home?",
-          "Yeah. I've had enough excitement.",
-        ]);
-        return lines(["I think I've had enough of this place.", "Too much noise?",
-          "That, and I need my rent money.", "Let's get some air."]);
-      }
-      return lines(["Can we get popcorn?", "Sweet or salty?",
-        "Half of each?", "You always eat my half."]);
-    case "economy":
-      return choose(
-        ["Rent's due again already.", "Want to split groceries this week?",
-          "I can get rice at the market.", "I'll pick up some vegetables."],
-        ["I'm putting a little aside each week.", "Saving up for something?",
-          "A bike. I'd like to ride to the river.", "I'll show you the quiet route."],
-      );
-    case "grief":
-      return choose(
-        ["I keep thinking of little things.", "Like what?",
-          "The sound of a laugh I miss.", "Tell me about it. We've got time."],
-        ["I brought some flowers.", "Shall I hold them for a minute?",
-          "Please. I need to catch my breath.", "Take your time. I'm here."],
-      );
-    case "community":
-      if ([a, b].some(p => p.status === "Getting Married" || p.status === "Attending Wedding"))
-        return lines(["The flowers look lovely.", "Can you see through the happy tears?",
-          "Barely. Have you got a tissue?", "I brought a whole packet."]);
-      if (place.type === "church") return lines(["The singing sounds so good in here.", "It's the high ceiling.",
-        "Think they'd let me join?", "Sit next to me. We'll try together."]);
-      return lines(["Which stall has the best apples?", "Try the one with the green stripes.",
-        "Are they tart enough for a pie?", "Plenty. Save me a slice."]);
-    case "robbery":
-      return takingTurns(a.status === "Shaken after robbery" ? a : b, [
-        "My hands are still shaking.", "Do you want me to walk you home?",
-        "Please. Can we take the busy street?", "Of course. We'll stay near the lights.",
-        "Thanks for coming with me.",
-      ]);
-    default:
-      return choose(
-        ["Fancy a walk after this?", "Only if we pass the market.",
-          "Looking for anything in particular?", "Something sweet for the way home."],
-        ["I'm heading down to the river.", "Mind if I tag along?",
-          "Only if you can skip stones.", "I can make a very convincing splash."],
-        ["Let's meet at the gazebo.", "Which one?",
-          "By the market, near the fountain.", "I'll bring a picnic blanket."],
-      );
+// Pick a complete exchange and its speaker order together. Questions and
+// replies never get sampled independently. Social simulation can still happen
+// off-mic if everyone has heard all the lines that fit this situation.
+export function conversationFor(state, a, b, place, relation, argued = false) {
+  const spoken = recentSpeech(state, a, b);
+  const recent = new Set([...(state.recentTopics?.[a.id] || []), ...(state.recentTopics?.[b.id] || [])]);
+  const options = [];
+  function offer(first, topic, weight, ...words) {
+    if (words.some(word => spoken.has(word))) return;
+    const second = first === a ? b : a;
+    const lines = words.map((text, i) => ({speaker: i % 2 ? second.name : first.name, text}));
+    options.push({first, second, topic, lines, score: weight - (recent.has(topic) ? 1 : 0)});
   }
+  const pair = [a, b];
+  const officer = pair.find(p => p.job?.title.includes("Police"));
+  const driver = pair.find(p => p.job?.title === "Bus Driver");
+  if (argued) {
+    if (place.type === "home") offer(a, "argument", 3,
+      "You left the dishes again.", "I was about to do them.", "You said that last night.");
+    if (place.type === "square") offer(a, "argument", 3,
+      "I waited by the fountain for ages.", "You said the clock.", "I said the bench by the fountain.");
+    if (relation.enemy || relation.conflict > 24) offer(a, "argument", 3,
+      "Can I finish one sentence?", "You keep changing the subject.", "Because you keep cutting in.");
+    if (pair.some(p => p.energy < 30)) offer(a.energy < b.energy ? a : b, "argument", 3,
+      "Can this wait? I’m dead on my feet.", "It’s always tomorrow with you.");
+  } else {
+    for (const p of pair) {
+      const job = p.job?.title || "";
+      const ownEvents = (state.moments || []).filter(m => m.day === state.day && m.personId === p.id);
+      const robbery = ownEvents.find(m => m.kind === "crime" && m.outcome && m.outcome !== "threat");
+      const other = p === a ? b : a;
+      if ((robbery || p.status === "Shaken after robbery") && robbery?.otherId !== other.id)
+        offer(p, "robbery", 7, "My hands are still shaking.", "Want me to walk you home?",
+          "Please. Can we take the busy street?", "Of course. We’ll stay near the lights.");
+      if (p.status === "Mourning") offer(p, "grief", 7,
+        "I keep reaching for my phone.", "To call them?", "Yeah. Then I remember.");
+      if (p.status === "Attending Wedding") offer(p, "wedding", 6,
+        "Have you got a tissue?", "I brought a whole packet.", "You knew I’d cry.");
+      if (ownEvents.some(m => m.kind === "casino" && m.amount < 0))
+        offer(p, "money", 5, "I should’ve stopped after the first bet.", "Want some air?", "Yeah. Let’s walk.");
+      if (p.status === "Won at the casino") offer(p, "casino", 5,
+        "I won. I’m still trying to believe it.", "Before you change your mind, put it in your pocket.");
+      if (p.sick) offer(p, "health", 5,
+        "I can barely get a word out.", "I’ll put the kettle on.", "With lemon, if you’ve got one.");
+      if (p.energy < 25 || p.happiness < 30) offer(p, "mood", 4,
+        "Can we sit for a bit?", "Rough day?", "I’d rather just sit.", "I can do that.");
+      if (!p.isChild && p.money < gameConfig.mealCost) offer(p, "money", 4,
+        "I’m short for dinner.", "Come over. I made too much rice.", "I’ll do the dishes.");
+      if (p.isChild) offer(p, "school", 2,
+        "I can read the school clock from the swings.", "Even upside down?", "That’s how I know when to get off.");
+      if (job.includes("Cook")) offer(p, "work", 2,
+        "I can still smell garlic on my hands.", "What’s cooking?", "Soup. Want a bowl?");
+      if (job.includes("Server")) offer(p, "work", 2,
+        "I can carry three plates now.", "On one arm?", "If nobody opens the door.");
+      if (job.includes("Analyst")) offer(p, "work", 2,
+        "I was off by a cent all morning.", "Did you find it?", "Typed a six instead of a five.");
+      if (job.includes("Clerk")) offer(p, "work", 2,
+        "I finally cleared my desk.", "Where’s it all gone?", "Don’t open the bottom drawer.");
+      if (job.includes("Police")) offer(p, "work", 2,
+        "I need new boots for patrol.", "Those were new last month.", "Try walking my beat.");
+      if (p === driver) offer(p, "bus", 2,
+        "I know every bump on that route.", "Even the one by the school?", "Especially that one.");
+    }
+    if (officer && driver) offer(officer, "bus", 5,
+      "Can you get me near the station?", "Sure. You’re taking the long way with everyone else.");
+    if (relation.couple) offer(a, "romance", 4,
+      "Meet me by the fountain later?", "What’s the occasion?", "I miss taking you out.");
+    if (relation.close) offer(a, "friendship", 3,
+      "I saved you the corner piece.", "You remembered!", "You always steal mine otherwise.");
+    if (relation.friendship >= gameConfig.friendThreshold) offer(a, "friendship", 2,
+      "I was hoping I’d run into you.", "Everything all right?", "Just missed our walks.");
+    if (place.type === "home") {
+      offer(a, "home", 2, "Was that the door?", "Just the window rattling.", "I thought we fixed that.", "The other one.");
+      offer(a, "home", 2, "Where’s my blue mug?", "By the sink. I chipped the handle.", "Can we glue it back on?");
+    }
+    if (place.type === "square") {
+      offer(a, "square", 2, "Is this end of the bench dry?", "It was until the wind changed.", "Let’s sit away from the fountain.");
+      offer(a, "square", 2, "See that coin at the bottom?", "You’re not getting in there.", "I just wanted to make a wish.");
+      offer(a, "square", 2, "Which way’s the café?", "Past the fountain. Follow your nose.");
+    }
+    if (place.type === "restaurant") {
+      offer(a, "food", 2, "What’s good here?", "Soup, if you get the crusty bread.", "Enough to dip?", "Ask for the end piece.");
+      offer(a, "food", 2, "Want to split a slice?", "Only if I get the crispy bit.", "Fine. I get the last bite.");
+    }
+    if (place.type === "office") offer(a, "work", 2,
+      "Is the printer jammed?", "Again?", "I’ll hold the tray. You pull.");
+    if (place.type === "church") offer(a, "church", 2,
+      "I can hear myself sing in here.", "So can I.", "I’ll take that as a compliment.");
+    if (place.type === "school") offer(a, "school", 2,
+      "Want to play after class?", "You serve. I’ll chase the ball.", "What if it goes over the fence?", "Then we both chase it.");
+    if (place.type === "graveyard") offer(a, "grief", 4,
+      "Would you hold these flowers?", "Of course. Take your time.");
+  }
+  if (!options.length) return null;
+  const score = Math.max(...options.map(option => option.score));
+  return randomItem(options.filter(option => option.score === score));
 }
