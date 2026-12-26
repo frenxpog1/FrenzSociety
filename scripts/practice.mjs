@@ -1,3 +1,4 @@
+import { stageBooths } from "./booths.mjs";
 import { groundMarkers } from "../src/diorama/selection.js";
 
 // Moonrise is a self-contained practice build. Keep its offline copy portable.
@@ -7,6 +8,7 @@ export function hostedPractice(scene) {
     if (scene.split(marker).length !== 2) throw new Error('Expected one Moonrise marker: ' + marker);
     scene = scene.replace(marker, () => replacement);
   }
+  stageBooths(replaceOnce);
   // Use Moonrise's own Three instance and pedestrian room lookup. Riders
   // have seat anchors instead of a floor. Fail closed if the bundle changes.
   replaceOnce('d.push({p:m,m:g,x:y,z:b})', 'd.push({p:m,m:g,x:y,z:b,floor:x?1.55:1.05})');
