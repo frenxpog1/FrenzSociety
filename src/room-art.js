@@ -1,6 +1,6 @@
 import { homeStyle } from "./home-design.js";
-import { drawRoomDecor, drawFrontage } from "./scene-details.js";
-import { roomSize, deskSlots, cafe } from "./spaces.js";
+import { drawRoomDecor, drawFrontage, homeQuilt } from "./scene-details.js";
+import { roomSize, deskSlots, cafe, homeBedSlots } from "./spaces.js";
 import {
   rounded,
   oval,
@@ -239,6 +239,17 @@ function bed(ctx, x, y, c = "#a0c0bd") {
     0.6,
   );
   rounded(ctx, x - 13, y - 26, 26, 5, 2, "#86988f");
+}
+// A shorter frame leaves an aisle between the two rows. Keep pillow placement
+// independent of a resident's height and aligned with the sleeping pose.
+function compactBed(ctx, x, y, fabric) {
+  shadow(ctx, () => rounded(ctx, x - 11, y - 17, 22, 37, 2, "#876f5a"), 3, 1.5, .22);
+  rounded(ctx, x - 10, y - 14, 20, 32, 2, "#e7e6da");
+  rounded(ctx, x - 9, y - 13, 18, 10, 3, "#fbf7ec", "#d5ccbb", .55);
+  rounded(ctx, x - 10, y - 2, 20, 20, 2, gradient(ctx, x - 10, y - 2, 20, 20, fabric, "#657e82"));
+  stroke(ctx, [[x - 9, y], [x + 9, y]], "#e4eadc", 2);
+  stroke(ctx, [[x - 7, y + 4], [x - 7, y + 15]], "#ffffff26", .6);
+  stroke(ctx, [[x - 9, y + 14], [x + 9, y + 14]], "#fff1d74d", .8);
 }
 function couch(ctx, x, y, color = "#8aa59a") {
   shadow(
@@ -621,13 +632,16 @@ export function drawRoom(ctx, b) {
       oval(ctx, t.x - 4, t.y - 3, 4, 4, "#f0eee2");
     }
   } else if (b.type === "home") {
-    bed(
-      ctx,
-      -35,
-      -11,
-      homeStyle(b).fabric,
-    );
-    bed(ctx, -9, -11, "#bfbaa2");
+    for (const slot of homeBedSlots(b)) {
+      const fabric = homeQuilt(b, slot.index);
+      if (b.capacity >= 4) {
+        ctx.save();
+        ctx.translate(slot.x, slot.y);
+        ctx.scale(slot.widthScale ?? 1, 1);
+        compactBed(ctx, 0, 0, fabric);
+        ctx.restore();
+      } else bed(ctx, slot.x, slot.y + 9, fabric);
+    }
     cabinet(ctx, 10, y + 3, 42, 17);
     rounded(ctx, 13, y + 5, 14, 12, 2, "#dfe7de");
     oval(ctx, 20, y + 11, 5, 4, "#9eb6b2");
@@ -637,7 +651,7 @@ export function drawRoom(ctx, b) {
     chair(ctx, 12, 21);
     chair(ctx, 51, 21);
     plant(ctx, 47, -3, 0.85);
-    couch(ctx, -32, 30, homeStyle(b).sofa);
+    if (!(b.capacity >= 4)) couch(ctx, -32, 30, homeStyle(b).sofa);
   } else if (b.type === "school") {
     rounded(ctx, -48, y + 3, 96, 16, 2, "#426d6d", "#b4c8bb", 1);
     for (let i = 0; i < 4; i++)

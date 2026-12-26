@@ -154,12 +154,16 @@ export function createScene(container, fallback) {
       const blocked = target && lot !== target && blocksView(lot, target, angle);
       const hidesPerson = follow && !inside && blocksView(lot, { x: follow.x, z: follow.y, w: 16, h: 20 }, angle);
       const open = b.id === focused ? !facade : !!(interiors || inside || blocked || hidesPerson);
-      if (lot.open === open && (!open || lot.style === b.interiorStyle)) continue;
+      // Housing upgrades replace furniture only in this cutaway. Keep the
+      // landscape, other homes and closed facades cached.
+      const capacity = b.type === "home" ? b.capacity : undefined;
+      if (lot.open === open && (!open || (lot.style === b.interiorStyle && lot.capacity === capacity))) continue;
       if (lot.group) release(lot.group);
       lot.group = model(b, open);
       lot.panes = lot.group.children.filter(mesh => mesh.material === materials.glass);
       lot.open = open;
       lot.style = b.interiorStyle;
+      lot.capacity = capacity;
       lot.group.position.set(x, 0, z);
       renderer.shadowMap.needsUpdate = true;
     }

@@ -1,3 +1,4 @@
+import { personTargets } from './spaces.js';
 import { restoreTransit } from './transit.js';
 import { decodeCrimeEncounters } from './crime.js';
 import { homeStyles } from "./home-design.js";
@@ -467,6 +468,17 @@ export function applySnapshot(snapshot, state, buildings, jobs) {
     rideHighlights: {},
     notice: null,
   });
+  // Older towns could put two sleepers in the same bed. Re-seat only settled
+  // household members before the first paused frame. Never move commuters.
+  const targets = personTargets(state, buildings);
+  for (const p of state.people) {
+    const m = state.motion[p.id], t = targets[p.id];
+    if (!p.alive || !p.homeId || p.locationId !== p.homeId || m?.locationId !== p.homeId ||
+        m.pose !== "sleeping" || t?.pose !== "sleeping" || m.vehicle || m.waitingBus || m.route?.length ||
+        (m.finalX ?? m.x) !== m.x || (m.finalY ?? m.y) !== m.y) continue;
+    if (m.x !== t.x || m.y !== t.y)
+      Object.assign(m, {x:t.x, y:t.y, finalX:t.x, finalY:t.y, targetX:t.x, targetY:t.y});
+  }
 }
 export function saveLocal(state, buildings, jobs, storage) {
   try {

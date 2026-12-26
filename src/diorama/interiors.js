@@ -1,6 +1,6 @@
 // Cutaway rooms use the simulation's X/Z floor plan. All furnishings are local
 // to the lot, including seat centers used by the resident animation.
-import { cafe, deskSlots, roomSize } from "../spaces.js";
+import { cafe, deskSlots, roomSize, homeBedSlots } from "../spaces.js";
 import { homeStyle } from "../home-design.js";
 import { gameConfig } from "../constants.js";
 
@@ -144,16 +144,16 @@ function cup(k, x, y, z, color = ivory) {
   k.box(x + 1.65, y + 1.6, z, 1, 1.25, 0.7, color);
 }
 
-function bed(k, x, z, blanket, frame = walnut) {
-  k.shade(x, z, 20, 28, 0.32, 1.61);
-  k.box(x, 3, z, 21, 3, 34, frame);
-  k.box(x, 6, z - 17, 22, 9, 2, frame);
-  k.box(x, 4.7, z, 20, 1.8, 33, white);
-  k.box(x, 5.8, z + 4, 20.5, 0.65, 25, blanket);
-  k.box(x, 6.3, z - 7, 20.5, 0.5, 3, linen);
-  k.box(x, 6.3, z + 13, 20.5, 0.5, 1, linen);
-  k.ball(x, 6.2, z - 12, 8, 1.5, 3.5, ivory);
-  for (const side of [-1, 1]) k.box(x + side * 10, 5, z + 4, 1, 2, 25, blanket);
+function bed(k, x, z, blanket, frame = walnut, width = 1) {
+  k.shade(x, z, 20 * width, 28, 0.32, 1.61);
+  k.box(x, 3, z, 21 * width, 3, 34, frame);
+  k.box(x, 6, z - 17, 22 * width, 9, 2, frame);
+  k.box(x, 4.7, z, 20 * width, 1.8, 33, white);
+  k.box(x, 5.8, z + 4, 20.5 * width, 0.65, 25, blanket);
+  k.box(x, 6.3, z - 7, 20.5 * width, 0.5, 3, linen);
+  k.box(x, 6.3, z + 13, 20.5 * width, 0.5, 1, linen);
+  k.ball(x, 6.2, z - 12, 8 * width, 1.5, 3.5, ivory);
+  for (const side of [-1, 1]) k.box(x + side * 10 * width, 5, z + 4, 1, 2, 25, blanket);
 }
 
 function sink(k, x, y, z) {
@@ -195,21 +195,30 @@ function diningTable(k, x, z, radius) {
   k.cylinder(x, 8.8, z, radius, radius, 0.4, ash, 16);
 }
 
-function home(k, b) {
-  const style = homeStyle(b);
+const quiltColors = ["#d9a454", "#a65a47", "#658597", "#b5b26e"];
+export function quiltColor(b, index) {
+  if (index === 0) return homeStyle(b).fabric;
   const number = Number(b.id?.replace(/\D/g, "")) || 0;
-  const throwColor = ["#d9a454", "#a65a47", "#658597", "#b5b26e"][number % 4];
+  return quiltColors[(number + index - 1) % quiltColors.length];
+}
+
+function home(k, b) {
+  const style = homeStyle(b), slots = homeBedSlots(b);
+  const throwColor = quiltColor(b, 1);
+  for (const slot of slots)
+    bed(k, slot.x, slot.y, quiltColor(b, slot.index), walnut, slot.widthScale);
   for (const x of [-35, -9]) {
-    bed(k, x, -20, x === -35 ? style.fabric : throwColor);
     k.box(x, 20, -43, 16, 12, 1.3, walnut);
     k.box(x, 20, -42.2, 14, 10, 0.6, ivory);
     k.box(x, 20, -41.8, 12, 8, 0.4, x === -35 ? throwColor : style.wall);
     k.cylinder(x + 2, 21, -41.4, 2, 2, 0.5, "#ffde89", 12, 0, Math.PI / 2);
     k.box(x - 1, 17.5, -41.3, 8, 2.1, 0.4, "#425c54");
   }
-  k.box(-52, 5, -30, 10, 7, 11, oak);
-  k.cylinder(-52, 11, -30, 0.65, 0.65, 5, brass);
-  k.cylinder(-52, 15, -30, 2.6, 4, 5, "#ffd28b");
+  if (slots.length <= 4) {
+    k.box(-52, 5, -30, 10, 7, 11, oak);
+    k.cylinder(-52, 11, -30, 0.65, 0.65, 5, brass);
+    k.cylinder(-52, 15, -30, 2.6, 4, 5, "#ffd28b");
+  }
   k.box(5, 8, -29, 2, 14, 30, style.wall);
   k.box(5, 15.5, -29, 3, 1, 31, walnut);
   windowBay(k, 21, -44);
@@ -224,23 +233,25 @@ function home(k, b) {
   k.box(52, 18.5, -10.2, 4, 4.5, 0.2, "#ffe5a1", 0, 0, -0.1);
   k.ball(52, 20, -10, 0.6, 0.6, 0.6, brick);
 
-  // The two front sitting positions double as the home idle anchors.
-  k.box(-27, 1.65, 23, 53, 0.3, 35, brick);
-  k.box(-27, 1.86, 23, 50, 0.2, 32, "#f3cca1");
-  k.box(-27, 2, 23, 46, 0.2, 28, style.wall);
-  for (let i = -2; i <= 2; i++) k.box(-27 + i * 8, 2.15, 33, 4, 0.15, 4, ivory, Math.PI / 4);
-  k.shade(-24, 20, 31, 16, 0.25, 2.22);
-  k.box(-24, 4, 20, 43, 3, 15, style.sofa);
-  k.box(-24, 8, 13, 43, 9, 4, style.wall);
-  for (const side of [-1, 1]) {
-    k.box(-24 + side * 9, 5.6, 21, 17.6, 1, 12, style.sofa);
-    k.box(-24 + side * 20, 6.8, 21, 3.5, 6, 15, style.wall);
-    k.box(-24 + side * 14, 9, 17, 7, 6, 2.8, side === 1 ? ivory : throwColor, 0, -0.2, side * 0.2);
+  if (slots.length === 2) {
+    // The two front sitting positions double as the home idle anchors.
+    k.box(-27, 1.65, 23, 53, 0.3, 35, brick);
+    k.box(-27, 1.86, 23, 50, 0.2, 32, "#f3cca1");
+    k.box(-27, 2, 23, 46, 0.2, 28, style.wall);
+    for (let i = -2; i <= 2; i++) k.box(-27 + i * 8, 2.15, 33, 4, 0.15, 4, ivory, Math.PI / 4);
+    k.shade(-24, 20, 31, 16, 0.25, 2.22);
+    k.box(-24, 4, 20, 43, 3, 15, style.sofa);
+    k.box(-24, 8, 13, 43, 9, 4, style.wall);
+    for (const side of [-1, 1]) {
+      k.box(-24 + side * 9, 5.6, 21, 17.6, 1, 12, style.sofa);
+      k.box(-24 + side * 20, 6.8, 21, 3.5, 6, 15, style.wall);
+      k.box(-24 + side * 14, 9, 17, 7, 6, 2.8, side === 1 ? ivory : throwColor, 0, -0.2, side * 0.2);
+    }
+    k.box(-25, 4, 34, 16, 4, 6, walnut);
+    k.box(-25, 6.4, 34, 20, 1, 8, ash);
+    k.box(-29, 7.3, 34, 6, 0.8, 4.6, brick, 0.2);
+    cup(k, -21, 6.9, 34);
   }
-  k.box(-25, 4, 34, 16, 4, 6, walnut);
-  k.box(-25, 6.4, 34, 20, 1, 8, ash);
-  k.box(-29, 7.3, 34, 6, 0.8, 4.6, brick, 0.2);
-  cup(k, -21, 6.9, 34);
   diningTable(k, 35, 23, 7);
   cup(k, 35, 9, 27, teal);
   k.cylinder(35, 9.4, 21, 3.6, 3, 0.8, white);
@@ -248,7 +259,7 @@ function home(k, b) {
   chair(k, 25, 23, style.wall, "east");
   chair(k, 45, 23, style.wall, "west");
   plant(k, 52, 3);
-  plant(k, -51, 4, 1.5, 0.78);
+  if (slots.length <= 4) plant(k, -51, 4, 1.5, 0.78);
 }
 
 export function buildInterior(k, b) {

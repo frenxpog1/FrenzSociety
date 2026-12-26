@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>House 3 · Practice review</title>
+<style>
+  body { background:#192427; color:#fff6e4; font:15px system-ui; margin:10px }
+  a { color:#f4ca92; margin-left:16px }
+  iframe { border:0; display:block; margin-top:10px }
+</style>
+House 3 · Practice only
+<a href="family-review.html">2D desktop</a>
+<a href="family-review.html?phone">2D phone</a>
+<a href="family-review.html?3d">3D desktop</a>
+<a href="family-review.html?3d&phone">3D phone</a>
+<iframe title="House 3 practice"></iframe>
+<script>
+  const params = new URLSearchParams(location.search);
+  const frame = document.querySelector('iframe');
+  frame.width = params.has('phone') ? 390 : 1280;
+  frame.height = params.has('phone') ? 844 : 720;
+  frame.src = 'family-town.html?demo=1' + (params.has('3d') ? '' : '&view=2d');
+</script>
+</html>

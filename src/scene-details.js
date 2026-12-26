@@ -1,5 +1,16 @@
 import { rounded, oval, stroke, gradient, text, plant } from './paint.js';
 import { roomSize, deskSlots, cafe } from './spaces.js';
+import { homeStyle } from './home-design.js';
+
+// Keep the cached bedding and the moving fold over a sleeper in the same fabric.
+export function homeQuilt(b, index) {
+  switch (index) {
+    case 0: return homeStyle(b).fabric;
+    case 1: return '#bfbaa2';
+    case 2: return '#bd8974';
+    default: return homeStyle(b).sofa;
+  }
+}
 
 function book(ctx, x, y, color, w = 6, h = 9) {
   rounded(ctx, x, y, w, h, .6, color);
@@ -65,16 +76,22 @@ export function drawRoomDecor(ctx, b) {
   } else if (b.type === 'home') {
     frame(ctx, -52, top - 11, '#839f8c');
     frame(ctx, -36, top - 11, '#8296a1');
-    rounded(ctx, -54, -26, 10, 13, 1, '#baa88d');
-    oval(ctx, -49, -24, 3.2, 1.6, '#e6d7b8');
-    stroke(ctx, [[-49, -24], [-49, -29]], '#788d85', .8);
-    rounded(ctx, -53, -33, 8, 5, 2, '#e8deca');
+    if (!(b.capacity > 4)) {
+      rounded(ctx, -54, -26, 10, 13, 1, '#baa88d');
+      oval(ctx, -49, -24, 3.2, 1.6, '#e6d7b8');
+      stroke(ctx, [[-49, -24], [-49, -29]], '#788d85', .8);
+      rounded(ctx, -53, -33, 8, 5, 2, '#e8deca');
+    }
     book(ctx, 19, 10, '#9aac9a', 8, 5);
     oval(ctx, 39, 18, 3.3, 2.8, '#eae6d5');
     oval(ctx, 39, 17.5, 2.1, 1.7, '#c4ad82');
     rounded(ctx, 15, top + 8, 3, 4, .5, '#faf5e5');
-    book(ctx, -44, 26, '#c0ab87', 7, 5);
-    book(ctx, -36, 27, '#7f9c92', 6, 4);
+    if (!(b.capacity > 4)) {
+      const shelf = b.capacity >= 4;
+      if (shelf) rounded(ctx, -56, 17, 8, 15, 1, '#aa8d73');
+      book(ctx, shelf ? -55 : -44, shelf ? 19 : 26, '#c0ab87', 7, 5);
+      book(ctx, shelf ? -54 : -36, shelf ? 25 : 27, '#7f9c92', 6, 4);
+    }
   } else if (b.type === 'school') {
     for (const [i, s] of deskSlots(b).entries()) {
       book(ctx, s.x + 13, s.y - 21, ['#8da794', '#bb9786', '#8da4b7'][i % 3], 6, 8);

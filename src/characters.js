@@ -1,4 +1,5 @@
 import { rounded, oval, stroke, gradient } from "./paint.js";
+import { homeQuilt } from "./scene-details.js";
 
 function hash(text) {
   let n = 2166136261;
@@ -171,9 +172,66 @@ export function weaponGrip(facing) {
     y:facing==='north'?-25:facing==='south'?-16:-18,
     angle:{east:0,west:Math.PI,north:-Math.PI/2,south:Math.PI/2}[facing] ?? Math.PI/2};
 }
+function sleepingAtHome(ctx, a, x, y, {homeBed, homeBuilding, time = 0, selected}) {
+  const compact = homeBuilding.capacity >= 4;
+  const width = homeBed.widthScale ?? 1;
+  const pillow = compact ? -8 : -5.5;
+  const side = a.seed % 2 === 0;
+  const turn = (a.seed & 2) ? 1 : -1;
+  const fabric = homeQuilt(homeBuilding, homeBed.index);
+  ctx.save();
+  ctx.translate(x, y);
+  if (selected) {
+    ctx.beginPath();
+    if (compact) ctx.roundRect(-11.5 * width, -17.5, 23 * width, 38, 2.5);
+    else ctx.roundRect(-12, -17, 24, 51, 3);
+    ctx.strokeStyle = "#f1cd7c";
+    ctx.lineWidth = 1.15;
+    ctx.stroke();
+  }
+  // Scale the sleeper around the pillow. Child and adult blankets span the same bed.
+  ctx.save();
+  ctx.translate(side ? turn * width : 0, pillow);
+  ctx.scale(a.scale, a.scale);
+  oval(ctx, .4, 1.5, 5.6, 4.6, "#655d563d");
+  rounded(ctx, side ? -4 : -6, 3.5, side ? 8 : 12, 8, 3, "#e5d7bb");
+  if (side) {
+    stroke(ctx, [[turn * 2.7, 5.2], [turn * 3.9, 3.3]], a.skinShade, 1.9);
+    oval(ctx, turn * 3.9, 2.8, 1.15, 1.45, a.skin);
+  }
+  ctx.rotate(turn * (side ? .26 : .09));
+  head(ctx, {...a, role:"resident", glasses:false}, 0, side ? (turn > 0 ? "east" : "west") : "south", time, false, true);
+  ctx.restore();
+
+  // An arched fold covers the shoulders. Only its crest moves with breathing.
+  ctx.scale(width, 1);
+  const rise = .32 * Math.sin(time * 1.55 + a.seed % 19);
+  const edge = pillow + 7, crest = pillow + 5.3 * a.scale - rise;
+  ctx.beginPath();
+  ctx.moveTo(-10, edge);
+  ctx.quadraticCurveTo(side ? -turn * 4 : 0, 2 * crest - edge, 10, edge);
+  ctx.lineTo(10, edge + 12);
+  ctx.lineTo(-10, edge + 12);
+  ctx.closePath();
+  const fold = gradient(ctx, 0, crest, 0, edge + 12 - crest, fabric, "#718f9300");
+  fold.addColorStop(.54, fabric);
+  ctx.fillStyle = fold;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-9, edge + 1);
+  ctx.quadraticCurveTo(side ? -turn * 4 : 0, 2 * crest - edge + 1, 9, edge + 1);
+  ctx.strokeStyle = "#f3ecda";
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.restore();
+}
 export function drawCharacter(ctx, person, x, y, options = {}) {
   const { facing = "south", pose = "idle", moving = false, time = 0, selected = false, running = false, flashlight = false, masked = false, weapon = null, firing = false, gaitPhase } = options;
   let a = characterAppearance(person);
+  if (pose === "sleeping" && person.alive && options.homeBed && options.homeBuilding) {
+    sleepingAtHome(ctx, a, x, y, options);
+    return;
+  }
   if(masked) a = {...a,role:'robber',shirt:'#46535b',shirtShade:'#2b3b46',trousers:'#35414b',jacket:false,glasses:false};
   const side = facing === "east" || facing === "west", sign = facing === "west" ? -1 : 1;
   const seated = seatedPoses.has(pose);

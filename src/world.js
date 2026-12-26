@@ -17,7 +17,7 @@ import { drawEnvironment, drawVehicle } from "./streets.js";
 import { rounded, text } from "./paint.js";
 import { drawRoom, drawExterior, drawPublicSpace, drawCafeCounter, drawCafeTabletop } from "./room-art.js";
 import { drawCharacter, characterBounds } from "./characters.js";
-import { roomSize, WORLD, cafe } from "./spaces.js";
+import { roomSize, WORLD, cafe, homeBedSlots } from "./spaces.js";
 import { residentActivity } from "./activities.js";
 import { buildingBounds, toPixels } from "./layout.js";
 import { buildCatalog, previewPlacement, suggestedPlacement, placementMessages } from "./construction.js";
@@ -180,6 +180,11 @@ function pickBuilding(p) {
     return Math.abs(pos.x - p.x) < w / 2 && Math.abs(pos.y - p.y) < h / 2;
   });
 }
+function sleepingPlace(b, x, y) {
+  if (b?.type !== "home") return null;
+  const localX = x - b.x * W / 100, localY = y - b.y * H / 100;
+  return homeBedSlots(b).find(s => Math.abs(localX-s.x)<1.5 && Math.abs(localY-s.y)<1.5);
+}
 function pickResident(point) {
   const tap = screen(point.x,point.y);
   const hit = bubbleHits.find(b => tap.x>=b.x && tap.x<=b.x+b.width && tap.y>=b.y && tap.y<=b.y+b.height);
@@ -226,6 +231,10 @@ function pickResident(point) {
       const dx = point.x - (m.x * W) / 100,
         dy = point.y - (m.y * H) / 100;
       const pad = Math.max(0, 4 / scale - 1);
+      if (atStation && m.pose === "sleeping" && person.alive && interiors) {
+        const bed = sleepingPlace(inside, point.x - dx, point.y - dy);
+        if (bed) return Math.abs(dx) <= 12 * bed.widthScale && dy >= -17 && dy <= (inside.capacity >= 4 ? 19 : 31);
+      }
       return dx >= r.left - pad && dx <= r.right + pad && dy >= r.top - pad && dy <= r.bottom + pad;
     });
 }
@@ -820,7 +829,7 @@ function drawFlat(frameAt) {
   ctx.translate(-W / 2, -H / 2);
   const key = [
     interiors,
-    buildings.map((b) => `${b.id}:${b.x}:${b.y}:${b.interiorStyle || "willow"}`).join(";"),
+    buildings.map((b) => `${b.id}:${b.x}:${b.y}:${b.interiorStyle || "willow"}:${b.capacity || 0}`).join(";"),
   ].join("|");
   const cacheScale = width < 700 ? 1 : 1.5;
   if (!sceneryCache || sceneryKey !== key) {
@@ -955,7 +964,10 @@ function drawFlat(frameAt) {
         state.people.filter(r=>state.motion[r.id]?.vehicle==='passenger') : undefined);
       continue;
     }
+    const homeBed = pose === "sleeping" && p.alive && atStation && interiors
+      ? sleepingPlace(inside, x, y) : null;
     drawCharacter(ctx, p, x, y, {
+      homeBed, homeBuilding: inside,
       selected,
       moving,
       gaitPhase: m.gaitPhase,
@@ -971,7 +983,9 @@ function drawFlat(frameAt) {
     if ((selected || p.id === hoveredPerson) && !speakerFor(state,p.id)?.speaking && !reactionFor(state,p.id)) {
       const text = selected ? `${p.name} · ${residentActivity(state, p)}` : residentActivity(state, p);
       const headTop = characterBounds(p, pose).top - 5 - (combat ? 25 : 0);
-      tags.push({ text, x, y: y + headTop, selected });
+      // Keep the front row label below the quilt, clear of the back pillows.
+      const offset = homeBed ? (homeBed.y > 0 ? 21 + 13 / scale : -23) : headTop;
+      tags.push({ text, x, y: y + offset, selected });
     }
   }
   paintFurnitureUntil(Infinity);

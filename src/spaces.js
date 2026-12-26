@@ -83,8 +83,35 @@ export function cafeQueue(occupants) {
   // People already at the counter get positions before customers still travelling.
   return ['queued','walking'].flatMap(stage=>occupants.filter(p=>p.alive && p.mealOrder?.stage===stage));
 }
-export function getLocalTarget(person, building, occupants) {
+// Bed order belongs to the household, including members who are out at work.
+// Reuse these plans in both renderers and in the per-frame movement loop.
+const bedPlans = [
+  [[-35,-9], 1, 1],
+  [[-35,-9], 2, 1],
+  [[-48,-28,-8], 2, .8],
+  [[-50,-35,-20,-5], 2, .6],
+  [[-52,-40,-28,-16,-4], 2, .5],
+  [[-53,-43,-33,-23,-13,-3], 2, .4],
+].map(([columns, rows, widthScale]) =>
+  Array.from({length: columns.length * rows}, (_,index) => ({
+    x: columns[index % columns.length], y: index < columns.length ? -20 : 20,
+    index, widthScale,
+  }))
+);
+export function homeBedSlots(home) {
+  // Bound geometry even when an imported town declares thousands of spaces.
+  const pairs = Math.ceil((home.capacity || 2) / 2);
+  return bedPlans[Math.min(pairs, bedPlans.length) - 1];
+}
+export function getLocalTarget(person, building, occupants, household = occupants) {
   const kind = workKind(person, building);
+  if (kind === "sleeping" && building.type === "home") {
+    const beds = homeBedSlots(building);
+    const rank = household.findIndex(p => p.id === person.id);
+    const slot = rank < 0 ? occupants.indexOf(person) : rank;
+    const {x,y} = beds[Math.max(slot,0) % beds.length];
+    return {x,y,facing:"south",pose:"sleeping"};
+  }
   const peers = occupants.filter((p) => workKind(p, building) === kind);
   const index = Math.max(
     0,
@@ -140,13 +167,6 @@ export function getLocalTarget(person, building, occupants) {
   if (kind === "serving")
     return { ...cafe.counter, x: cafe.counter.x - index * 22 };
   if(kind==='eating'&&building.type==='restaurant'&&person.job?.building==='restaurant')return {x:-16+index*18,y:-23,facing:'east',pose:'eating'};
-  if (kind === "sleeping" && building.type === "home")
-    return {
-      x: -35 + (index % 2) * 26,
-      y: -h / 2 + 24,
-      facing: "south",
-      pose: "sleeping",
-    };
   if (kind === "eating" && building.type === "home")
     return {
       x: 25 + (index % 2) * 20,
@@ -194,6 +214,11 @@ export function getLocalTarget(person, building, occupants) {
       facing: "north",
       pose: "sitting",
     };
+  if (building.type === "home" && building.capacity >= 4) {
+    // Extra beds occupy the former sofa area. Keep awake residents in the aisle.
+    return {x: 9 + (index % 3) * 15, y: -8 + Math.floor(index / 3) * 7,
+      facing: "south", pose: kind};
+  }
   return {
     x: -w * 0.25 + (index % 4) * 18,
     y: h * 0.25 + Math.floor(index / 4) * 17,
@@ -203,7 +228,13 @@ export function getLocalTarget(person, building, occupants) {
 }
 export function personTargets(state, buildings) {
   const groups = new Map();
+  const households = new Map();
   for (const p of state.people) {
+    if (p.alive && p.homeId) {
+      const family = households.get(p.homeId) || [];
+      family.push(p);
+      households.set(p.homeId, family);
+    }
     const g = groups.get(p.locationId) || [];
     g.push(p);
     groups.set(p.locationId, g);
@@ -211,7 +242,7 @@ export function personTargets(state, buildings) {
   const result = {};
   for (const b of buildings)
     for (const p of groups.get(b.id) || []) {
-      const point = getLocalTarget(p, b, groups.get(b.id));
+      const point = getLocalTarget(p, b, groups.get(b.id), households.get(b.id));
       result[p.id] = {
         ...point,
         x: Math.min(98,Math.max(2,b.x + (point.x / WORLD.width) * 100)),

@@ -30,7 +30,7 @@ export function drawLighting(ctx, state, buildings, roomResidents = null) {
     if (roomResidents && b.type === "home") {
       // Match the nightstand in drawRoomDecor and the right window in drawRoom.
       const occupants = roomResidents.get(b.id);
-      if (occupants?.some(r => r.atStation && r.person.alive)) {
+      if (!(b.capacity > 4) && occupants?.some(r => r.atStation && r.person.alive)) {
         const awake = occupants.some(r => r.atStation && r.person.alive && r.pose !== "sleeping");
         ctx.globalAlpha = night * (awake ? 1 : .52);
         glow(ctx, x - 46, y - 26, 13, "rgba(255,181,88,.46)");
