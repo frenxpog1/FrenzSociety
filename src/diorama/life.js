@@ -77,6 +77,8 @@ export function poseForPortrait(k, p, mood = null) {
   figure(k, { motion: { [p.id]: motion } }, person, motion, 0, 0, 1, null, null, true, mood);
 }
 
+const contactFloor = room => room ? 1.55 : 1.05;
+
 function figure(k, state, p, m, x, z, time, room, ride, close, portraitMood) {
   const bike = m.vehicle === "bike", driver = m.vehicle === "car" || m.vehicle === "bus";
   const a = characterAppearance(p), c = crimeDirective(state, p);
@@ -118,7 +120,7 @@ function figure(k, state, p, m, x, z, time, room, ride, close, portraitMood) {
   const waist = bike ? 10.45 : seated ? 5.1 : 9.34 - compression;
   const shoulder = waist + 6.1 + body.breath - (scared ? .57 : sad ? .38 : 0);
   const head = shoulder + 2.48 + nod + (sad ? -.27 : 0);
-  const floor = bike ? .54 : ride ? ride.rideHeight + 5 * (.92 - a.scale) : room ? 1.55 : 1.05;
+  const floor = bike ? .54 : ride ? ride.rideHeight + 5 * (.92 - a.scale) : contactFloor(room);
   if (!ride) {
     k.at(x, floor, z);
     k.shade(0, 0, 5.2, 4.6, .28, .06);
@@ -296,7 +298,7 @@ export function drawLife(k, state, rooms, visible, square, ponds = [], scale = 1
     const room = rooms.find((r) => Math.abs(r.x - x) < r.w / 2 && Math.abs(r.z - z) < r.h / 2);
     if (room && !room.open) continue;
     figure(k, state, p, m, x, z, time, room, null, close);
-    people.push({ p, m, x, z });
+    people.push({ p, m, x, z, floor: contactFloor(room) });
     if (room?.b.type === "restaurant" && p.mealOrder?.stage === "eating") {
       const table = cafe.tables[Math.floor(p.mealOrder.seat / 2)];
       k.at(room.x, 0, room.z);

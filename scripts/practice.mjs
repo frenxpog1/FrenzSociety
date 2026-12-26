@@ -1,0 +1,109 @@
+import { groundMarkers } from "../src/diorama/selection.js";
+
+// Moonrise is a self-contained practice build. Keep its offline copy portable.
+// Fail on bundle drift instead of shipping partial instructions about saves.
+export function hostedPractice(scene) {
+  function replaceOnce(marker, replacement) {
+    if (scene.split(marker).length !== 2) throw new Error('Expected one Moonrise marker: ' + marker);
+    scene = scene.replace(marker, () => replacement);
+  }
+  // Use Moonrise's own Three instance and pedestrian room lookup. Riders
+  // have seat anchors instead of a floor. Fail closed if the bundle changes.
+  replaceOnce('d.push({p:m,m:g,x:y,z:b})', 'd.push({p:m,m:g,x:y,z:b,floor:x?1.55:1.05})');
+  replaceOnce('function z({state:L,buildings:j,focused:W,',
+    `const placeMarkers=(${groundMarkers})(r,{RingGeometry:Pu,MeshBasicMaterial:ni,Mesh:un,Color:je});
+    function z({state:L,buildings:j,focused:W,hoveredPerson:markerHover,`);
+  replaceOnce('located:rh,scale:Ne', 'located:rh,hoveredPerson:Wa,scale:Ne');
+  replaceOnce('L.people.length,L.followId,Q]', 'L.people.length,L.followId,Q,markerHover,L.cinematic]');
+  replaceOnce('o.render(r,s),D}function E(', 'placeMarkers(D,L,Q,markerHover),o.render(r,s),D}function E(');
+  replaceOnce('t.beginPath(),t.ellipse(S.x,S.y,8*p,4.8*p,0,0,2*Math.PI),t.strokeStyle="#fff1b4",t.lineWidth=2.2,t.stroke();', '');
+
+  const map = '<div class="map-index">';
+  replaceOnce(map, map + '<a href="town.html" style="display:inline-block;padding:8px 0;color:var(--brass)">Open my town</a>');
+  replaceOnce('</head>', `<style>
+    #practiceToggle {
+      position:absolute;left:var(--left);top:var(--top);z-index:9;
+      width:var(--dial);height:var(--dial);padding:0;border:0;
+      background:none;align-items:end;
+    }
+    #practiceToggle span {
+      color:#261c11;background:linear-gradient(#ffe1ac,#d9ac6b);
+      border:1px solid #593d21;border-radius:3px;padding:1px 5px;
+      flex:none;white-space:nowrap;font:700 12px/1.3 var(--sans);box-shadow:0 2px 3px #0009;
+      transform:translateY(4px)
+    }
+    #practiceToggle:is(:hover,:focus-visible) span {background:#ffebc7}
+    #practiceVisit {
+      position:absolute;left:var(--left);top:var(--below);z-index:6;
+      width:min(340px,100% - var(--left) - var(--right));
+      padding:13px 16px 9px;background:var(--enamel);color:var(--ivory);
+      border:1px solid #d5b67b;border-radius:8px;box-shadow:var(--mount)
+    }
+    #practiceVisit h2 {font:500 22px/1.2 var(--serif);color:var(--hud-brass)}
+    #practiceVisit p {color:inherit;font-size:14px;margin:4px 0 9px}
+    #practiceVisit div {display:flex;gap:10px;align-items:center;border-top:1px solid var(--hud-line);padding-top:8px}
+    #practiceVisit a {
+      display:grid;place-items:center;flex:1;min-height:44px;background:var(--hud-brass);
+      color:var(--hud-ink);border-radius:4px;font-weight:650;text-decoration:none
+    }
+    #practiceVisit a:is(:hover,:focus-visible) {background:#ffe6b8}
+    #practiceVisit button {border:0;background:transparent;padding-inline:6px}
+    #practiceVisit button:hover {color:var(--hud-brass)}
+    .game-shell:has(#practiceVisit:not([hidden])) :is(#placeFocus,#returnView) {visibility:hidden}
+  </style></head>`);
+  const header = '<header class="station sign"';
+  replaceOnce(header, `<button id="practiceToggle" aria-expanded="true" aria-controls="practiceVisit">
+        <span>Practice</span>
+      </button>
+      <aside id="practiceVisit" aria-labelledby="practiceTitle">
+        <h2 id="practiceTitle">Practice · Autosave off</h2>
+        <p>Reloading resets this visit. Your saved town stays untouched.</p>
+        <div><a href="town.html">Open my town</a><button id="stayHere">Stay here</button></div>
+      </aside>
+      ` + header);
+  replaceOnce('</body>', `<script>
+    (() => {
+      const toggle = document.querySelector('#practiceToggle');
+      const visit = document.querySelector('#practiceVisit');
+      function showVisit(open) {
+        visit.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+      }
+      // Confirm before the original importer reads or replaces the running town.
+      document.querySelector('#saveFile').addEventListener('change', event => {
+        const input = event.target;
+        if (input.files.length && !confirm('Replace this practice session with a temporary copy? Autosave is off. Your saved town will not change.')) {
+          input.value = '';
+          event.stopImmediatePropagation();
+        }
+      }, true);
+      toggle.onclick = () => showVisit(visit.hidden);
+      document.querySelector('#stayHere').onclick = () => {
+        showVisit(false);
+        toggle.focus({preventScroll:true});
+      };
+      function outside(event) {
+        if (!visit.hidden && !visit.contains(event.target) && !toggle.contains(event.target)) showVisit(false);
+      }
+      document.addEventListener('pointerdown', outside, true);
+      document.addEventListener('focusin', outside);
+      document.addEventListener('keydown', event => {
+        if (visit.hidden || ['Tab','Shift','Control','Meta','Alt'].includes(event.key)) return;
+        if (event.key === 'Escape') {
+          showVisit(false);
+          toggle.focus({preventScroll:true});
+          event.stopPropagation();
+        } else outside(event);
+      }, true);
+    })();
+  </script></body>`);
+
+  replaceOnce('>Download save</button', '>Download practice copy</button');
+  replaceOnce('Willow-Creek-Day-', 'Moonrise-Practice-Day-');
+  replaceOnce('>Load save</button>', '>Open temporary copy</button>');
+  replaceOnce('Reloading starts another town. Download a save to keep this one.',
+    'Opening a copy replaces this practice session. Download a copy to keep your changes. Reopen Moonrise copies here. The regular town cannot load the club.');
+  replaceOnce('Town save downloaded. Use Load save to restore it.', 'Practice copy downloaded. Reopen it here at Moonrise.');
+  replaceOnce('Town loaded. Time is paused.', 'Temporary copy opened. Time is paused. Autosave is off.');
+  return scene;
+}

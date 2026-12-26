@@ -5,6 +5,7 @@ import { buildExterior, lotVariant } from "./buildings.js";
 import { buildInterior } from "./interiors.js";
 import { buildLandscape } from "./landscape.js";
 import { terrain, buildPaths } from "./terrain.js";
+import { groundMarkers } from "./selection.js";
 import { drawLife } from "./life.js";
 import { paintTown } from "./pigment.js";
 import { pitch, yaw, project, viewPitch } from "./projection.js";
@@ -60,6 +61,7 @@ export function createScene(container, fallback) {
 
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 5, 12000);
+  const placeMarkers = groundMarkers(scene, T);
   scene.fog = new T.Fog("#ffedc7", 5660, 7380);
   const sun = new T.DirectionalLight(0xffefd2, 2);
   const sky = new T.HemisphereLight(0xfffcf4, 0xe4ccb5, 1.86);
@@ -217,6 +219,7 @@ export function createScene(container, fallback) {
     interiors,
     facade,
     located,
+    hoveredPerson,
     conversationPartner,
     scale,
     center,
@@ -238,7 +241,7 @@ export function createScene(container, fallback) {
       scale,
       center.x,
       center.y,
-      state.people.length, state.followId, located,
+      state.people.length, state.followId, located, hoveredPerson, state.cinematic,
       conversationPartner?.x, conversationPartner?.y,
     ].join("/");
     // Importing a different paused town can keep the time, population and
@@ -283,6 +286,7 @@ export function createScene(container, fallback) {
       scale,
       traffic,
     );
+    placeMarkers(people, state, located, hoveredPerson);
     renderer.render(scene, camera);
     return people;
   }

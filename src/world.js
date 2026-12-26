@@ -803,6 +803,7 @@ export function drawWorld(frameAt) {
       interiors,
       facade,
       located,
+      hoveredPerson,
       scale,
       center: atScreen(width / 2, height / 2),
       width,
@@ -817,7 +818,6 @@ export function drawWorld(frameAt) {
       people: visiblePeople,
       labels,
       hovered,
-      hoveredPerson,
       screen,
     });
   } else drawFlat(frameAt);
