@@ -100,6 +100,14 @@
           <button id="inspectFollowed">Profile</button>
           <button id="stopFollowing" aria-label="Stop following" title="Stop following">×</button>
         </div>
+        <div id="followIncident" class="live-case" hidden>
+          <strong class="case-stamp">Paused for a robbery</strong>
+          <p id="followIncidentText"></p>
+          <div class="live-actions">
+            <button type="button" id="resumeFollowIncident">Resume</button>
+            <button type="button" id="showFollowIncident">Show on map</button>
+          </div>
+        </div>
         <p id="followAction"></p>
         <button type="button" id="walkPace" aria-pressed="false" title="Temporarily slow the town while following">Walking pace · 0.3×</button>
         <p id="followFeeling" hidden></p>

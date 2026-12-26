@@ -222,7 +222,10 @@ export function initStories(state, selectPerson, notify) {
       // surface the newest few, interrupting routine updates for emergencies.
       const pause = state.pauseForStories && state.running && fresh.some(m=>
         m.kind==='casino' || m.outcome==='threat');
-      if (pause) el('toggleRun').click();
+      if (pause) {
+        el('toggleRun').click();
+        incidents.explainPause(fresh);
+      }
       backlog = [...fresh,...backlog].filter(m=>m.outcome!=='threat' && (m.kind!=='ride' || m.lines?.length)).sort((a,b)=>importance(b)-importance(a)).slice(0,5);
       if (pause) backlog.sort((a,b)=>Number(live(b))-Number(live(a)));
       if (current && backlog.length && (pause || importance(backlog[0])>priority ||
@@ -319,5 +322,5 @@ export function initStories(state, selectPerson, notify) {
       });
     }
   }
-  return {reset,update};
+  return {reset,update,clearPause:incidents.clearPause};
 }

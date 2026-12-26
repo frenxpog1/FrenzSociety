@@ -503,3 +503,72 @@ test('Journal maps a past robbery at its recorded curb, without following the vi
   get('#returnView').click();
   assert.deepEqual(cameraFrame(), before);
 });
+
+for (const [width, height] of [[390,844], [1280,570]]) for (const action of ['Show','Resume','rapid manual pause','hour skip']) {
+  test(`Follow explains an offscreen robbery pause at ${width}×${height} and supports ${action}`, async t => {
+    const { followResident, cameraFrame } = await import('../src/world.js');
+    const { startRobbery, advanceCrimes } = await import('../src/crime.js');
+    const { toPercent } = await import('../src/layout.js');
+    const { BUS_STOPS } = await import('../src/transit.js');
+    const canvas = get('#townMap').children[0];
+    t.mock.method(canvas,'getBoundingClientRect',()=>({left:0, top:0, width, height}));
+    get('#restart').click();
+    get('#confirmNewTown').click();
+    Object.assign(state, { day:5, hour:1, pauseForStories:true, pauseForEvents:false });
+    const named = name => state.people.find(p=>p.name===name);
+    const ivan = named('Ivan'), cleo = named('Cleo'), gio = named('Gio');
+    const { curb } = BUS_STOPS.find(stop=>stop.name==='Café');
+    for (const [p,dx] of [[cleo,52],[gio,70]]) {
+      Object.assign(p,{job:null, locationId:'town-square', status:'Walking'});
+      state.motion[p.id] = {...toPercent(curb.x+dx,curb.y), route:[], locationId:p.locationId};
+    }
+    Object.assign(state.motion[ivan.id],toPercent(450,280));
+    followResident(ivan.id);
+    drawWorld(80000);
+    assert.ok(startRobbery(state,gio.id,cleo.id,buildings,()=>.8));
+    advanceCrimes(state,.05,buildings);
+    drawWorld(80200);
+    assert.equal(state.running,false);
+    assert.equal(state.followId,ivan.id);
+    assert.equal(get('#incidentMarkers').children[0].hidden,true,'incident outside the viewport');
+    assert.equal(get('#followCard').hidden,false);
+    assert.equal(get('#followIncident').hidden,false);
+    assert.match(get('#followIncidentText').textContent,/Cleo.*Park Street/);
+    drawWorld(86200);
+    assert.equal(get('#followIncident').hidden,false,'reason survives a six-second pause');
+    if (action==='Show') {
+      get('#showFollowIncident').click();
+      drawWorld(86400);
+      assert.equal(state.running,false);
+      assert.equal(state.followId,null);
+      const frame = cameraFrame();
+      assert.ok(Math.hypot(frame.x-curb.x-52,frame.y-curb.y)<1e-6);
+    } else if (action==='hour skip') {
+      const id = state.crimeEncounters[0].id;
+      get('#stepHour').click();
+      drawWorld(86400);
+      assert.equal(state.running,false);
+      assert.ok(!state.crimeEncounters.some(c=>c.id===id));
+      assert.ok(state.moments.some(m=>m.incidentId===id && m.outcome==='interrupted'));
+    } else if (action==='rapid manual pause') {
+      get('#toggleRun').click();
+      assert.equal(state.running,true);
+      get('#toggleRun').click(); // Pause again before the next frame.
+      drawWorld(86216);
+      assert.equal(state.running,false);
+      assert.equal(state.followId,ivan.id);
+    } else {
+      get('#resumeFollowIncident').click();
+      drawWorld(86400);
+      drawWorld(86600);
+      assert.equal(state.running,true,'same threat does not pause twice');
+      assert.equal(state.followId,ivan.id);
+      assert.equal(get('#followIncident').hidden,true);
+      get('#toggleRun').click();
+      drawWorld(86800);
+      assert.equal(state.running,false);
+      assert.equal(get('#followIncident').hidden,true,'a manual pause has no incident reason');
+    }
+    assert.equal(get('#followIncident').hidden,true);
+  });
+}

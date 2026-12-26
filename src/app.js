@@ -950,6 +950,7 @@ function init() {
   els.toggleRun.addEventListener("click", () => {
     if (!els.eventModal.hidden) return;
     state.running = !state.running;
+    stories.clearPause();
     els.toggleRun.textContent = state.running ? "Pause" : "Resume";
   });
 

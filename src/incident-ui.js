@@ -13,7 +13,42 @@ export function incidentUI(state, selectPerson) {
   const dismissed = new Set();
   let entries = [], markers = [], featured = null;
 
+  // This belongs to a particular automatic stop, not to a saved town or
+  // every manual pause that happens to coincide with an active incident.
+  const prompt = get("followIncident");
+  let pausedCase = null;
+  function clearPause() {
+    if (!pausedCase) return;
+    pausedCase = null;
+    prompt.hidden = true;
+    get("runStatus").textContent = state.running ? "Running" : "Paused";
+  }
+  function explainPause(fresh) {
+    if (state.running || !state.followId) return;
+    for (const m of fresh) {
+      if (m.outcome !== "threat") continue;
+      const scene = entries.find(c=>c.id===m.incidentId);
+      if (!scene) continue;
+      pausedCase = scene;
+      get("followIncidentText").textContent = scene.detail;
+      prompt.hidden = false;
+      break;
+    }
+  }
+  get("resumeFollowIncident").addEventListener("click",()=>{
+    if (!pausedCase || state.running) return;
+    get("toggleRun").click();
+    get("worldCanvas")?.focus();
+  });
+  get("showFollowIncident").addEventListener("click",()=>{
+    if (!pausedCase || state.running) return;
+    const scene = liveIncidents(state, buildings).find(c=>c.id===pausedCase.id);
+    clearPause();
+    if (scene) frameIncident(scene);
+  });
+
   function reset() {
+    clearPause();
     dismissed.clear();
     entries = markers = [];
     featured = null;
@@ -76,6 +111,7 @@ export function incidentUI(state, selectPerson) {
       layer.replaceChildren(...markers.map(m=>m.button));
       journal.replaceChildren(...entries.map(c=>card(c,false)));
     }
+    if (pausedCase && (state.running || !state.followId || !entries.some(c=>c.id===pausedCase.id))) clearPause();
     const main = entries.find(c=>!dismissed.has(c.id) && state.followId!==c.victimId);
     if (featured !== main) {
       featured = main;
@@ -93,5 +129,5 @@ export function incidentUI(state, selectPerson) {
     }
     return entries.length > 0;
   }
-  return {reset,update};
+  return {reset,update,explainPause,clearPause};
 }

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Park Street · Practice review</title>
+<style>
+  body {background:#192427;color:#fff6e4;font:15px system-ui;margin:10px}
+  a {color:#f4ca92;margin-left:18px}
+  iframe {border:0;display:block;margin-top:10px}
+</style>
+Park Street · Practice only
+<a href="review.html">Desktop 1280 × 570</a>
+<a href="review.html?phone">Phone 390 × 844</a>
+<iframe title="Willow Creek practice"></iframe>
+<script>
+  const phone = new URLSearchParams(location.search).has('phone');
+  const frame = document.querySelector('iframe');
+  frame.width = phone ? 390 : 1280;
+  frame.height = phone ? 844 : 570;
+  frame.src = 'review-town.html?demo=1';
+</script>
+</html>
