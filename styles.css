@@ -140,6 +140,7 @@ canvas.profile-portrait {height:104px;width:104px;border-radius:50%}
 .story-head strong,.event-log strong {display:block;margin:3px 0;font-size:19px}
 .event-log strong {font:600 14px var(--sans)}
 #eventLog {padding:0;list-style:none}
+.story-location {max-width:100%;padding:6px 0;text-align:left;color:var(--brass);border:0;background:none;text-decoration:underline;text-underline-offset:3px}
 .story-head canvas {width:43px!important;height:43px!important}
 .story-entry[data-unread=true] small::before {content:"◆ ";font-size:11px}
 .story-entry p,.conversation p,.story-empty {margin:7px 0;color:var(--ivory)}

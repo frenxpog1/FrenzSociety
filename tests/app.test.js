@@ -458,3 +458,48 @@ test('the featured resident plays at walking pace and returning preserves the to
   assert.equal(state.speed,3);
   assert.equal(get('#currentSpeed').textContent,'3×');
 });
+
+test('Journal maps a past robbery at its recorded curb, without following the victim or reviving the alert', async () => {
+  const { openPanel } = await import('../src/ui.js');
+  const { cameraFrame } = await import('../src/world.js');
+  const { BUS_STOPS } = await import('../src/transit.js');
+  const { toPercent } = await import('../src/layout.js');
+  get('#restart').click();
+  get('#confirmNewTown').click();
+  state.running = false;
+  const { curb } = BUS_STOPS.find(stop => stop.name === 'Café');
+  const victim = state.people[2];
+  Object.assign(state.motion[victim.id], toPercent(480, 360));
+  const legacy = { id:'older', kind:'crime', outcome:'escaped', day:1, hour:1,
+    title:'Robbery', detail:'Money was stolen.', personId:victim.id, read:false };
+  const resolved = { ...legacy, id:'later', incidentId:'park-street', hour:2,
+    ...toPercent(curb.x, curb.y) };
+  state.moments = [resolved, legacy];
+  openPanel('journal');
+  get('#storyFilter').value = 'crime';
+  drawWorld(72000);
+  const before = cameraFrame();
+  function locationButton(node) {
+    if (node.className === 'story-location') return node;
+    return node.children.map(locationButton).find(Boolean);
+  }
+  const [recent, older] = get('#storyList').children;
+  assert.equal(locationButton(older), undefined, 'no guess from the victim’s current address');
+  const button = locationButton(recent);
+  assert.ok(button, 'a resolved case with coordinates can be revisited');
+  assert.match(button.textContent, /Park Street bus stop/);
+  button.click();
+  drawWorld(72200);
+  assert.ok(resolved.read && !legacy.read);
+  assert.match(state.notice.text, /Past incident .*Park Street bus stop.*Day 1.*02:00/);
+  assert.ok(get('#drawer').hidden);
+  assert.ok(get('#incidentAlert').hidden);
+  assert.equal(get('#incidentMarkers').children.length, 0);
+  assert.equal(state.followId, null);
+  assert.equal(state.running, false);
+  const frame = cameraFrame();
+  assert.ok(Math.hypot(frame.x - curb.x, frame.y - curb.y) < 1e-6);
+  assert.equal(get('#returnView').hidden, false);
+  get('#returnView').click();
+  assert.deepEqual(cameraFrame(), before);
+});
