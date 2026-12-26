@@ -751,6 +751,7 @@ export function drawWorld(frameAt) {
   const elapsed = Math.max(0,Math.min(100, frameAt - lastDrawAt || 16));
   lastDrawAt = frameAt;
   fly(frameAt);
+  let conversationPartner = null;
   if (state.followId) {
     const person = state.people.find((p) => p.id === state.followId && p.alive),
       m = state.motion[state.followId];
@@ -764,8 +765,8 @@ export function drawWorld(frameAt) {
       // distant partner can never pull the followed resident out of view.
       const chat = state.activeChat && conversationPose(state, person);
       if (chat && !bounds && !state.cinematic) {
-        const partner = toPixels(state.motion[chat.partnerId]);
-        const other = offset(partner.x, partner.y, 10);
+        conversationPartner = toPixels(state.motion[chat.partnerId]);
+        const other = offset(conversationPartner.x, conversationPartner.y, 10);
         dest.x += clamp((other.x - dest.x) / 2, -width * .34 / scale, width * .34 / scale);
         dest.y += clamp((other.y - dest.y) / 2, -height * .14 / scale, height * .14 / scale);
       }
@@ -798,6 +799,7 @@ export function drawWorld(frameAt) {
       state,
       buildings,
       focused: focusedBuilding,
+      conversationPartner,
       interiors,
       facade,
       located,

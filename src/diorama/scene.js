@@ -106,7 +106,7 @@ export function createScene(container, fallback) {
     people = [];
   const previewMat = new T.MeshLambertMaterial({ transparent: true, opacity: 0.69, depthWrite: false });
   const indoor = { ...materials, paint: materials.paint.clone() };
-  const pigment = paintTown(materials.paint, indoor.paint, figures, materials.glass, materials.unlit);
+  const pigment = paintTown(materials.paint, indoor.paint, figures, materials.glass, materials.unlit, materials.lamp);
   const model = (b, inside = false, ghost = false) => {
     const k = makeKit(
       ghost ? { ...materials, paint: previewMat, glass: previewMat, lamp: previewMat } : inside ? indoor : materials,
@@ -217,6 +217,7 @@ export function createScene(container, fallback) {
     interiors,
     facade,
     located,
+    conversationPartner,
     scale,
     center,
     width,
@@ -238,6 +239,7 @@ export function createScene(container, fallback) {
       center.x,
       center.y,
       state.people.length, state.followId, located,
+      conversationPartner?.x, conversationPartner?.y,
     ].join("/");
     // Importing a different paused town can keep the time, population and
     // camera identical but replace every resident position and lit window.
@@ -265,7 +267,7 @@ export function createScene(container, fallback) {
     // Ease distant roofs into the sky colour. Keep the action plane crisp.
     scene.fog.near = 5200 + 62 / scale;
     scene.fog.far = 5200 + Math.max(260, 1760 / scale);
-    pigment.focus.value.set(point?.x ?? 0, point?.y ?? 0, point && scale > 2 ? 1 : 0);
+    pigment.setFocus(point, conversationPartner, scale);
     camera.lookAt(center.x, 0, center.y);
     camera.updateProjectionMatrix();
     const rooms = [...lots.values()];

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createSightlines } from "../src/diorama/pigment.js";
 import { buildings } from "../src/constants.js";
 import { roomSize } from "../src/spaces.js";
 import { toPixels } from "../src/layout.js";
@@ -146,4 +147,26 @@ test("passing traffic uses the scenery sightline only when tracking a pedestrian
   assert.deepEqual(motion,previous);
   release(pedestrians.group);
   release(traffic.group);
+});
+
+test("Park Street keeps both sightlines until Follow returns to a solo resident", () => {
+  const {focus, partner, setFocus} = createSightlines();
+  const ari = {x:1130, y:874}, bea = {x:1166, y:874};
+  const shared = partner.value;
+  for (const zoom of [7.2, 6.1]) {
+    setFocus(ari, bea, zoom);
+    assert.deepEqual(focus.value.toArray(), [1130, 874, 1]);
+    assert.deepEqual(partner.value.toArray(), [1166, 874, 1]);
+    setFocus(ari, null, zoom);
+    assert.equal(focus.value.z, 1);
+    assert.deepEqual(partner.value.toArray(), [0, 0, 0]);
+    setFocus(bea, ari, zoom);
+    assert.equal(partner.value, shared);
+    assert.deepEqual(shared.toArray(), [1130, 874, 1]);
+    setFocus(bea, ari, 2);
+    assert.equal(focus.value.z, 0);
+    assert.equal(shared.z, 0);
+    setFocus(null, ari, zoom);
+    assert.equal(shared.z, 0);
+  }
 });
