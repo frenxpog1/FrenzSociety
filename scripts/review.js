@@ -1,9 +1,10 @@
 // Preview-only entry. Start the real game exclusively in no-storage practice
 // mode. Stage a fresh threat after Follow, rather than restoring a paused one.
-import { state } from './src/state.js';
+import { state, els } from './src/state.js';
+import { renderStats } from './src/render.js';
 import { buildings, jobs } from './src/constants.js';
 import { decodeSnapshot, applySnapshot } from './src/persistence.js';
-import { toPercent } from './src/layout.js';
+import { STREETS, toPercent } from './src/layout.js';
 import { startRobbery, advanceCrimes } from './src/crime.js';
 import { followResident, drawWorld } from './src/world.js';
 
@@ -15,10 +16,12 @@ if (new URLSearchParams(location.search).get('demo') !== '1') {
   applySnapshot(snapshot,state,buildings,jobs);
   const id = name => state.people.find(p=>p.name===name).id;
   const ivan = id('Ivan');
-  Object.assign(state.motion[ivan],toPercent(450,280),{pose:"idle",locationId:"town-square"});
+  Object.assign(state.motion[ivan],toPercent(450,STREETS.horizontal[0]-44),{pose:"idle",locationId:"town-square"});
   Object.assign(state.people.find(p=>p.id===ivan),{status:"Walking",locationId:"town-square"});
   document.querySelector('#pauseForStories').checked = state.pauseForStories;
   state.running = true;
+  state.selectedId = ivan;
+  renderStats(state, els);
   followResident(ivan);
   drawWorld(performance.now());
   if (!startRobbery(state,id('Hana'),id('Cleo'),buildings,()=>.8))
