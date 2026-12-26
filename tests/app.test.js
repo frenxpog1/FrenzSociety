@@ -37,11 +37,11 @@ class Element {
     return { left:0, top:0, width: 1200, height: 800 };
   }
   getContext() {
-    return new Proxy(
+    return this.context ??= new Proxy(
       {},
       {
-        get: (_, key) =>
-          key === "measureText"
+        get: (target, key) =>
+          key in target ? target[key] : key === "measureText"
             ? () => ({ width: 40 })
             : key === "createLinearGradient" || key === "createRadialGradient"
               ? () => ({ addColorStop() {} })
@@ -797,4 +797,36 @@ test('Reading a category leaves the current town update available on return', as
   assert.equal(chat.read,false);
   assert.equal(get('#storyPopup').hidden,false);
   assert.equal(get('#pulseTitle').textContent,chat.title);
+});
+
+test('the 2D activity tag paints after the night lighting and stays readable by day', async () => {
+  const {followResident} = await import('../src/world.js');
+  get('#restart').click();
+  get('#confirmNewTown').click();
+  const p = state.people[0];
+  state.selectedId = p.id;
+  followResident(p.id);
+  const ctx = get('#townMap').children[0].getContext('2d');
+  const events = [];
+  ctx.fillText = value => {
+    if (value.startsWith(p.name + ' · ')) events.push('label');
+  };
+  ctx.createRadialGradient = () => {
+    if (ctx.globalCompositeOperation === 'screen') events.push('light');
+    return { addColorStop() {} };
+  };
+  try {
+    state.hour = 1;
+    drawWorld(120000);
+    assert.ok(events.includes('light'));
+    assert.equal(events.at(-1), 'label');
+    events.length = 0;
+    ctx.globalCompositeOperation = 'source-over'; // the test canvas has no save stack
+    state.hour = 12;
+    drawWorld(120100);
+    assert.deepEqual(events, ['label']);
+  } finally {
+    delete ctx.fillText;
+    delete ctx.createRadialGradient;
+  }
 });

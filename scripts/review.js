@@ -27,7 +27,11 @@ if (new URLSearchParams(location.search).get('demo') !== '1') {
   state.selectedId = ivan;
   renderStats(state, els);
   const params = new URLSearchParams(location.search);
-  if (params.has('journal')) {
+  if (params.has('night')) {
+    document.querySelector('#toggleRun').click();
+    state.selectedId = id('Faye');
+    followResident(state.selectedId);
+  } else if (params.has('journal')) {
     openPanel('journal');
     recordMoment(state,{
       kind:'chat', personId:id('Eli'), otherId:id('Faye'), title:'Eli and Faye chatted',
@@ -53,7 +57,7 @@ if (new URLSearchParams(location.search).get('demo') !== '1') {
       advanceCasinoVisits(state,new Set([cleo.id]));
     } finally { Math.random = random; }
     renderStats(state,els);
-  } else {
+  } else if (!params.has('night')) {
     if (!startRobbery(state,id('Hana'),id('Cleo'),buildings,()=>.8))
       throw new Error('Park Street encounter could not start');
     advanceCrimes(state,.05,buildings);
