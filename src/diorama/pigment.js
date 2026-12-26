@@ -53,12 +53,16 @@ export function paintTown(exterior, interior, figures, glass, unlit) {
         float tint = texture2D(townMask,page/124.).r - .5;
         float wash = texture2D(townMask,page.yx/346.).r - .5;
         diffuseColor.rgb *= vec3(1.) + vec3(.48,.40,.32)*tint + vec3(.39,.24,.09)*wash;
-        // Open a small sightline around a followed person when a tree or
-        // wall is physically in front. Keep the entire ground plane intact.
+        // Fade only the foreground. Use the same coverage for every layer
+        // at a pixel so a crowded shuttle fades as a single silhouette.
         if (streetFocus.z > .5 && townPoint.y > 2.2) {
           vec3 delta = mat3(viewMatrix) * (townPoint - vec3(streetFocus.x, 10., streetFocus.y));
-          float edge = length(delta.xy * vec2(.095,.068));
-          if (delta.z > 5. && edge < 1. + .18*tint) discard;
+          float edge = length(delta.xy * vec2(.115,.071));
+          if (delta.z > 4. && edge < 1.32) {
+            float cover = .065 + .935 * smoothstep(.66,1.32,edge);
+            float grain = fract(52.982 * fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
+            if (grain > cover) discard;
+          }
         }
       `);
   }

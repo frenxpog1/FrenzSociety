@@ -2,7 +2,7 @@ import { viewSpeed } from "./observation.js";
 import { crimeDirective } from "./crime.js";
 import { isPatrolling, patrolPoint, travelMode } from "./resident-behavior.js";
 import { commuteRoute } from "./navigation.js";
-import { buildingDoor, toPercent, toPixels } from "./layout.js";
+import { STREETS, buildingDoor, toPercent, toPixels } from "./layout.js";
 import { WORLD, roomSize } from "./spaces.js";
 import { buildings } from "./constants.js";
 import { BUS_STOPS, SPEED, busDriverOnDuty, driveBus, nearestStop, planCommute, rideBus } from "./transit.js";
@@ -74,10 +74,58 @@ function journey(m,person,b,target,service) {
   m.route=[...leave,...path,...enterRoom(b,percent(to),target)];
 }
 
+// Reserve only crossings a walker is about to use. Look far enough ahead
+// for the whole bus to clear the stripes, including the current time step.
+// Take one snapshot before moving anyone, so list order cannot change priority.
+const halfLength = {bus:32, car:20, bike:10};
+const clearanceTime = 2 * (halfLength.bus + STREETS.stopGap) / SPEED.bus;
+function crossingTraffic(state,targets,seconds) {
+  const occupied = [];
+  for (const person of state.people) {
+    const m = state.motion[person.id], target = targets[person.id];
+    if (!person.alive || !m || !target || m.vehicle || m.waitingBus) continue;
+    let budget = (seconds + clearanceTime) * SPEED.walk * (travelMode(person)==="run" ? 1.6 : 1);
+    let a = toPixels(m);
+    for (const point of m.route?.length ? m.route : [target]) {
+      if (point.vehicle || point.board != null || budget <= 0) break;
+      const b = toPixels(point), dx = b.x-a.x, dy = b.y-a.y, length = Math.hypot(dx,dy);
+      if (length < .001) continue;
+      const horizontal = Math.abs(dy) > Math.abs(dx); // road, perpendicular to the walker
+      const along = horizontal ? a.x : a.y, start = horizontal ? a.y : a.x;
+      const end = start + (horizontal ? dy : dx) * Math.min(1,budget/length);
+      for (const road of horizontal ? STREETS.horizontal : STREETS.vertical) {
+        if (Math.min(start,end) > road + STREETS.asphalt/2 ||
+            Math.max(start,end) < road - STREETS.asphalt/2) continue;
+        for (const junction of horizontal ? STREETS.vertical : STREETS.horizontal) {
+          const stripe = junction + Math.sign(along-junction) * STREETS.crosswalkOffset;
+          if (Math.abs(along-stripe) <= 14) occupied.push({horizontal,road,stripe,walker:m});
+        }
+      }
+      budget -= length;
+      a = b;
+    }
+  }
+  return occupied;
+}
+
+function stopDistance(m,dx,dy,crossings) {
+  const horizontal = Math.abs(dx) > Math.abs(dy), position = toPixels(m);
+  const along = horizontal ? position.x : position.y, lane = horizontal ? position.y : position.x;
+  const direction = Math.sign(horizontal ? dx : dy);
+  let limit = Infinity;
+  for (const c of crossings) {
+    if (m === c.walker || horizontal !== c.horizontal || Math.abs(lane-c.road) > STREETS.asphalt/2) continue;
+    const ahead = direction * (c.stripe-along) - halfLength[m.vehicle];
+    // A vehicle already spanning the crossing should clear it. Never reverse.
+    if (ahead > 0) limit = Math.min(limit,Math.max(0,ahead-STREETS.stopGap));
+  }
+  return limit;
+}
+
 // Consume time across waypoints so transitions between walking and driving
 // cannot spend an entire frame at the wrong speed. A ticket blocks further
 // progress until rideBus has synchronized the rider and the driver.
-function travel(m, seconds, target, walkingSpeed=SPEED.walk) {
+function travel(m, seconds, target, walkingSpeed, crossings) {
   let total=0;
   while(seconds>0) {
     const p=m.route?.[0] || target;
@@ -90,14 +138,15 @@ function travel(m, seconds, target, walkingSpeed=SPEED.walk) {
     m.targetX=p.x; m.targetY=p.y;
     if(distance>.1)m.facing=Math.abs(dx)>Math.abs(dy)
       ? dx>0?"east":"west" : dy>0?"south":"north";
-    if(distance<=seconds*speed+.00001) {
+    const step = p.vehicle && crossings.length
+      ? Math.min(seconds*speed,stopDistance(m,dx,dy,crossings)) : seconds*speed;
+    if(distance<=step+.00001) {
       m.x=p.x; m.y=p.y;
       total+=distance;
       seconds-=distance/speed;
       if(m.route?.length) {m.route.shift();continue;}
       break;
     }
-    const step=seconds*speed;
     m.x+=offsetX(dx/distance*step);
     m.y+=offsetY(dy/distance*step);
     total+=step;
@@ -107,7 +156,7 @@ function travel(m, seconds, target, walkingSpeed=SPEED.walk) {
   return total;
 }
 
-function runService(state,seconds) {
+function runService(state,seconds,crossings) {
   // Finish the current leg before ending a shift. No new tickets are
   // issued after hours, even when a bus is still moving to the last stop.
   const driver=state.people.find(p=>{
@@ -132,7 +181,7 @@ function runService(state,seconds) {
     const stop=BUS_STOPS[m.busNext];
     m.route=[...leave,...commuteRoute(from,stop.curb,buildings),percent(stop)];
   }
-  driveBus(m,seconds,travel);
+  driveBus(m,seconds,(bus,dt)=>travel(bus,dt,null,SPEED.walk,crossings));
   const next=percent(BUS_STOPS[m.busNext]);
   m.finalX=next.x; m.finalY=next.y;
   return service;
@@ -144,7 +193,8 @@ export function advanceMovement(state,targets,elapsed) {
   const milliseconds=Math.min(elapsed,1000);
   const seconds=milliseconds/1000*Math.min(viewSpeed(state),10);
   // Update the driver before riders, regardless of resident list order.
-  const service=runService(state,seconds);
+  const crossings=crossingTraffic(state,targets,seconds);
+  const service=runService(state,seconds,crossings);
   for(const person of state.people) {
     let target=targets[person.id];
     const m=state.motion[person.id];
@@ -201,7 +251,7 @@ export function advanceMovement(state,targets,elapsed) {
     if(rideBus(m,service.driver,service))continue;
     if(directive && !m.route?.length && worldDistance(m,target)>=1.5) {m.moved=false;continue;}
     const running=travelMode(person)==="run";
-    const travelled=travel(m,seconds,target,SPEED.walk*(running?1.6:1));
+    const travelled=travel(m,seconds,target,SPEED.walk*(running?1.6:1),crossings);
     const turn=Math.PI*2, cycle=m.vehicle==="bike"?48:gaitCycle(running)*strideRatio(person);
     m.gaitPhase=((m.gaitPhase||0)+Math.min(travelled/cycle*turn,milliseconds*.022))%turn;
     if(worldDistance(m,target)<1.5 && !m.route?.length) {

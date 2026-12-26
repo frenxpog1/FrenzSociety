@@ -11,6 +11,12 @@ A person walking through the square should carry a scene. At street scale, check
 | Small residents disappear in equally detailed scenery. | The orthographic view drops from 38° toward 24° as the player comes closer. Warm rim light separates the moving silhouettes from painted scenery. A foreground sightline keeps tracked residents visible. | Follow a pedestrian from shade into sunlight and across a shelter. Check the outline against leaves, panes and dark pavement. |
 | Reading an entire town ledger to remember a conversation is slow. | A profile includes up to three retained memories. It quotes the actual speaker and combines a street incident with its outcome. | Follow either speaker, check the profile before and after a reply, then reload the town. No fabricated memory appears. |
 
+### Crossing check
+
+At the crossing west of the northeast junction, a southbound or northbound walker uses the stripes around x = 1324. An approaching eastbound bus should hold its front bumper at x = 1308. It should wait without opening the doors, then carry its riders through the junction. When watching a pedestrian, foreground traffic and scenery fade along the camera sightline. Switching to a rider restores the solid bus.
+
+The route planner and both views share the crossing offset and the stop line. A vehicle that has entered the crossing keeps moving. The priority rule covers marked pedestrian crossings. Cars can still overlap each other and people can share a spot in the café.
+
 ### Research and limits
 
 - [AAPM&R on the phases of walking](https://now.aapmr.org/biomechanics-normal-gait/) and [Kovar, Schreiner and Gleicher on footskate](https://research.cs.wisc.edu/graphics/Gallery/kovar.vol/Cleanup/) informed the foot roll, fixed sole contact, and knee checks. These game poses use procedural timing and inverse kinematics.

@@ -248,3 +248,15 @@ body.cinematic .game-shell>:not(#townMap) {display:none!important}
 @media(prefers-reduced-motion:reduce) {
   *,*:before,*:after {transition:none!important;scroll-behavior:auto!important}
 }
+
+/* Short split-screen views need the lower third free for the walking pose. */
+@media(max-width:540px) and (max-height:570px) {
+  #followCard.sign {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;padding:3px 10px}
+  #followCard .tracking,#followFeeling,#busRiders,#followProgress {grid-column:1/-1}
+  #followCard #followFace {width:37px;height:37px}
+  #followCard #followName {font-size:20px}
+  #followCard #followAction,#followCard #followFeeling {font-size:13px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #followCard #walkPace {font-size:12px;gap:5px}
+  #followCard #followProgress {margin-top:0}
+  .game-shell:has(#followCard:not([hidden])) #townNotice {display:none}
+}

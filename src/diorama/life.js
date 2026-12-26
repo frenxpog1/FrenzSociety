@@ -247,11 +247,18 @@ function ducks(k, pond, time) {
     }
   }
 }
-export function drawLife(k, state, rooms, visible, square, ponds = [], scale = 1) {
+export function drawLife(k, state, rooms, visible, square, ponds = [], scale = 1, traffic = null) {
   const time = state.activitySeconds || 0,
     people = [];
+  // When tracking a pedestrian, a passing bus and its occupants can cover
+  // the whole body. Share the scenery sightline for that foreground layer.
+  // Leave the entire vehicle solid when we're riding with someone instead.
+  const walker = state.motion[state.followId];
+  const street = traffic && walker && !walker.vehicle && scale > 2 ? traffic : k;
+  if (traffic) traffic.group.visible = street === traffic;
+  if (street !== k) street.start();
   k.start();
-  busStops(k, visible);
+  busStops(street, visible);
   for (const room of rooms) {
     if (room.b.type === "school" && !room.open) clockHands(k, room, state.hour);
   }
@@ -266,10 +273,10 @@ export function drawLife(k, state, rooms, visible, square, ponds = [], scale = 1
     if (!visible(x, z, m.vehicle === "bus" ? 62 : 36)) continue;
     const close = scale >= 2 || p.id === state.followId;
     if (m.vehicle && p.alive) {
-      const seat = drawVehicle(k, m, x, z, characterAppearance(p));
+      const seat = drawVehicle(street, m, x, z, characterAppearance(p));
       const drawRider = (rider, index) => {
         const motion = state.motion[rider.id], anchor = seat(index);
-        figure(k, state, rider, motion, anchor.x, anchor.z, time, null, anchor, close || rider.id === state.followId);
+        figure(street, state, rider, motion, anchor.x, anchor.z, time, null, anchor, close || rider.id === state.followId);
         people.push({ p: rider, m: motion, ...anchor });
       };
       drawRider(p, -1);
@@ -301,5 +308,6 @@ export function drawLife(k, state, rooms, visible, square, ponds = [], scale = 1
       }
   }
   k.finish();
+  if (street !== k) street.finish();
   return people;
 }

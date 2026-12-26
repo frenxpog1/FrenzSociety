@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { storyBubbles } from "../src/bubbles.js";
 import { viewPitch, project, ground } from "../src/diorama/projection.js";
 import { activityRate, streetSubject, viewSpeed, followStep } from "../src/observation.js";
 import { advanceMovement, worldDistance } from "../src/movement.js";
@@ -64,4 +65,19 @@ test("the camera stays within the central 30 percent through a high-speed turn",
       assert.ok(Math.abs(moved) <= Math.abs(distance));
     }
   }
+});
+
+test("spoken lines stay clear of the toolbar and the phone follow panel", () => {
+  const stub = () => {};
+  const ctx = {save:stub, restore:stub, beginPath:stub, roundRect:stub, fill:stub,
+    moveTo:stub, lineTo:stub, fillText:stub, measureText:line=>({width:line.length*7})};
+  const p = {id:"speaker",name:"Gio",alive:true};
+  const s = {activeChat:{personId:p.id,otherId:"friend",mood:"happy",startedAt:0,lines:[{text:"Save me a seat."}]}};
+  const draw = (x,y,w,h) => storyBubbles(ctx,s,[{p,m:{},x,z:y}],()=>({x,y}),w,h,1,false);
+  assert.equal(draw(245,708,1280,720).length,0);
+  assert.equal(draw(245,375,1280,720).length,1);
+  s.followId = p.id;
+  assert.equal(draw(195,740,390,844).length,0);
+  assert.equal(draw(195,260,390,844).length,1);
+  assert.ok(draw(195,100,390,844)[0].y>100);
 });

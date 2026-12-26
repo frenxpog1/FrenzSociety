@@ -5,6 +5,8 @@ export const STREETS = {
   vertical: [760, 1400],
   asphalt: 60,
   pavement: 108,
+  crosswalkOffset: 76,
+  stopGap: 16,
 };
 export const toPercent = (x, y) => ({
   x: (x / WORLD.width) * 100,

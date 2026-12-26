@@ -311,8 +311,8 @@ function roadSurface(ctx) {
     for (const y of STREETS.horizontal) {
       // Zebra crossings sit outside the junction, aligned with pedestrian routes.
       for (const side of [-1, 1]) {
-        const xx = x + side * 76,
-          yy = y + side * 76;
+        const xx = x + side * STREETS.crosswalkOffset,
+          yy = y + side * STREETS.crosswalkOffset;
         for (let k = -24; k <= 24; k += 8) {
           rounded(ctx, xx - 10, y + k - 2, 20, 4, 1, "#f5f5ea");
           rounded(ctx, x + k - 2, yy - 10, 4, 20, 1, "#f5f5ea");
@@ -320,8 +320,8 @@ function roadSurface(ctx) {
         stroke(
           ctx,
           [
-            [x - 25, yy + side * 16],
-            [x + 25, yy + side * 16],
+            [x - 25, yy + side * STREETS.stopGap],
+            [x + 25, yy + side * STREETS.stopGap],
           ],
           "#d4ded4",
           2,
@@ -329,8 +329,8 @@ function roadSurface(ctx) {
         stroke(
           ctx,
           [
-            [xx + side * 16, y - 25],
-            [xx + side * 16, y + 25],
+            [xx + side * STREETS.stopGap, y - 25],
+            [xx + side * STREETS.stopGap, y + 25],
           ],
           "#d4ded4",
           2,

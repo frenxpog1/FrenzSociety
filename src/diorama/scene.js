@@ -84,10 +84,11 @@ export function createScene(container, fallback) {
   const materials = palette(),
     figures = materials.paint.clone(),
     land = makeKit(materials),
-    dynamic = makeKit({ ...materials, paint: figures }, true);
+    dynamic = makeKit({ ...materials, paint: figures }, true),
+    traffic = makeKit(materials, true);
   const water = terrain(land);
   buildCountryside(land);
-  scene.add(land.finish(), dynamic.group);
+  scene.add(land.finish(), dynamic.group, traffic.group);
   const lots = new Map(),
     raycaster = new T.Raycaster();
   const direction = new T.Vector3(
@@ -278,6 +279,7 @@ export function createScene(container, fallback) {
       buildings.find((b) => b.type === "square"),
       ponds,
       scale,
+      traffic,
     );
     renderer.render(scene, camera);
     return people;

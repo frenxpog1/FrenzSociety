@@ -48,9 +48,9 @@ function cost(x, y) {
     d = Math.min(h, v);
   const zebra =
     (h < 31 &&
-      STREETS.vertical.some((t) => Math.abs(Math.abs(px - t) - 76) < 14)) ||
+      STREETS.vertical.some((t) => Math.abs(Math.abs(px - t) - STREETS.crosswalkOffset) < 14)) ||
     (v < 31 &&
-      STREETS.horizontal.some((t) => Math.abs(Math.abs(py - t) - 76) < 14));
+      STREETS.horizontal.some((t) => Math.abs(Math.abs(py - t) - STREETS.crosswalkOffset) < 14));
   if (zebra) return 1.15;
   if (d >= 32 && d <= 58) return 1;
   if (d < 32) return 14;

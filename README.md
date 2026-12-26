@@ -20,7 +20,7 @@ You guide the neighborhood by observing residents, checking how the town is doin
 | Staffed café | Customers travel to the café, queue, order from a server, wait for a cook, collect their food and eat at a table. Payment happens once. Customers still travelling cannot hold up the queue. |
 | Police and crime | Robberies play out between nearby outdoor residents, and available officers travel to intervene. A robber can surrender peacefully. An ordinary surrender keeps the victim's money safe and leads to three days in jail. A failed attempt lets the resident return to their routine. Night patrols carry directional flashlights. |
 | Construction and interiors | Place homes, offices, schools and churches with a lot preview and placement checks. Inspect who's present, who's coming, housing capacity, staff, vacancies and café orders. Select Willow, Coastal or Terracotta finishes for homes. |
-| Observation and progress | Follow a resident with a camera card that shows their current activity and needs. Review town statistics and live goals in **Town**, and read conversations and major events in **Journal**. |
+| Observation and progress | Follow a resident with a close camera that shows their current activity. Review town statistics and live goals in **Town**, and read conversations and major events in **Journal**. |
 | Time and saves | Pause, resume, change speed, or step by an hour or day. The town autosaves locally and supports portable JSON saves and backup recovery. |
 
 ## How to play
@@ -50,7 +50,7 @@ Press **Resume** on a restored town. At normal speed an hour takes about 28 seco
 
 ### Your first day
 
-1. **Watch someone work.** Click a living resident on the map or choose one in **Residents**. The camera follows them, and the follow card shows their needs and activity. Open **Profile** for details such as their job, household and relationships.
+1. **Watch someone work.** Click a living resident on the map or choose one in **Residents**. The camera follows them, and the follow card shows their activity. Open **Profile** for needs, work, relationships and recent memories.
 2. **Look inside the café.** Use **Map → Café**, then select the building to inspect it. Watch orders move from the counter to the kitchen and tables as time passes.
 3. **Pick a town goal.** Open **Town** to see current housing, meal, happiness and friendship goals. The progress changes as residents go through their day.
 4. **Expand the neighborhood.** Open **Build**, choose a home, office, school or church, and select a lot. Green means the lot is clear. Use **Find open lot** for a suggestion, then confirm with **Build here**. Construction is free in the current sandbox. You can also choose **Welcome a neighbor** in the Build panel.

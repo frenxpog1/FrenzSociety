@@ -158,23 +158,26 @@ export function terrain(k) {
           plate(center, sign * 53, len, 2, 1.05, "#aa9f8b", 1);
           plate(center, sign * 27, len, 1, 0.62, "#c7c2ab");
           // Drain grates at the low points just before crossings.
-          const grate = sign < 0 ? ends[i] - 40 : outer[i] + 40;
+          const grate = sign < 0 ? ends[i] - 56 : outer[i] + 56;
           plate(grate, sign * 28, 12, 4, 0.68, "#384144");
           for (let t = -5; t < 6; t += 2)
             plate(grate + t, sign * 28, 0.7, 3.5, 0.75, "#7b817c");
           for (let a = outer[i] + 36; a < ends[i] - 40; a += 35) {
+            if (cross.some(t => Math.abs(t - a) <= STREETS.crosswalkOffset + STREETS.stopGap + 9)) continue;
             plate(a, sign * 1.15, 16 + random() * 1.5, 0.92, 0.63, random() < 0.17 ? "#af956b" : "#d7b574");
           }
         }
         for (const t of cross) {
+          const zebra = t + sign * STREETS.crosswalkOffset;
           for (let i = -24; i <= 24; i += 6)
-            plate(t + sign * 59, i, 13, 3, 0.74, Math.abs(i) === 18 ? "#bbb8a9" : "#e1dac4");
-          plate(t + sign * 74, -sign * 14, 2, 24, 0.75, "#e1dac4");
+            plate(zebra, i, 20, 3, 0.74, Math.abs(i) === 18 ? "#bbb8a9" : "#e1dac4");
+          plate(zebra + sign * STREETS.stopGap, (east ? -sign : sign) * 14, 2, 24, 0.75, "#e1dac4");
           plate(t + sign * 42, sign * 42, 24, 24, 1, "#d3cab2", 1);
-          for (const offset of [-7, 7]) {
-            plate(t + sign * 42 + offset, sign * 32, 7, 3, 1.2, "#dca658");
+          for (const side of [-1,1]) {
+            for (const offset of [-6, 0, 6])
+              plate(zebra + offset, side * 34, 5, 3, 1.29, "#dca658");
+            plate(zebra, side * 29, 20, 2.5, 0.75, "#c5c0ad", 0.7);
           }
-          plate(t + sign * 44, sign * 29, 14, 2.5, 0.75, "#c5c0ad", 0.7);
         }
         if (east) {
           plate(-6, sign * 53, 188, 4, 3, "#baa88c", 4);
