@@ -1,3 +1,4 @@
+import { activityRate } from "./observation.js";
 import { advanceCasinoVisits } from './simulation.js';
 import { advanceDialogue } from './dialogue.js';
 import { noteRides, streetEncounters } from './neighborhood.js';
@@ -13,7 +14,7 @@ export function animatePeople(state, els, frameAt = performance.now(), onCrimeEv
     : 16;
   state.lastFrameAt = frameAt;
   if (state.running && document.visibilityState !== 'hidden') {
-    const seconds = (elapsed / 1000) * Math.sqrt(state.speed);
+    const seconds = (elapsed / 1000) * activityRate(state);
     state.activitySeconds = (state.activitySeconds || 0) + seconds;
     const arrived = advanceMovement(
       state,

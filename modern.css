@@ -1,6 +1,6 @@
-/* Painted station signs surround the map. The ledger opens at the right or below it. */
+/* HUD lettering sits on the dark edges of the landscape. Only opened tools use solid ink. */
 .game-shell {
-  --gutter: 18px;
+  --gutter: 22px;
   --top:max(var(--gutter),env(safe-area-inset-top));
   --bottom:max(var(--gutter),env(safe-area-inset-bottom));
   --left:max(var(--gutter),env(safe-area-inset-left));
@@ -8,15 +8,64 @@
 }
 #townMap,#townMap canvas,#incidentMarkers {position:absolute;inset:0;width:100%;height:100%;display:block}
 #townMap {overflow:hidden;background:#92ae85}
+body:not(.cinematic) #townMap::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(11,21,26,.77),rgba(12,22,26,.43) 57px,transparent 130px),
+    linear-gradient(to top,rgba(8,19,22,.84),rgba(10,20,24,.54) 61px,transparent 135px);
+}
 #worldCanvas {touch-action:none;cursor:grab}
 #worldCanvas:active {cursor:grabbing}
 #worldCanvas:focus-visible {outline-width:2px}
 .station,.utilities,.rail {display:flex;align-items:center;position:absolute;gap:0;padding:5px;z-index:5}
 .station,.utilities {top:var(--top);z-index:8}
+.station.sign,.utilities.sign,.rail.sign,#watchStreet {
+  background:transparent;border:none;box-shadow:none;text-shadow:0 1px 4px #07181c,0 1px 12px #0c141899;
+  color:#fff9ec;padding:0
+}
+:is(.station,.utilities,.rail)>button,.map-options>summary,.time-jump>summary {text-shadow:inherit}
+:is(.station,.utilities,.rail,#watchStreet) svg {filter:drop-shadow(0 1px 2px #07181c99)}
+.map-options-panel,.jump-menu {text-shadow:none}
+.station .clock span,.station #dayLabel {color:inherit}
+.station .clock {border-inline-color:#fff5d774}
+.station .clock div {font-weight:600}
+.station .clock strong {font-weight:600}
+.station .crest {stroke-width:1.6}
+.station h1 {font-weight:500}
+#toggleRun[data-paused=true] {border-radius:50%}
+.station #toggleRun {margin-inline:9px 2px}
+#watchStreet {
+  display:flex;position:absolute;bottom:var(--bottom);right:var(--right);z-index:3;
+  align-items:center;justify-content:flex-start;gap:12px;text-align:left;max-width:min(342px,40vw)
+}
+#watchStreet span {flex:1;min-width:0}
+#watchStreet strong {font:500 22px/1.1 var(--serif)}
+#watchStreet small {font-weight:500;margin-top:4px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#fff7e7}
+#watchStreet svg {color:var(--brass)}
+#streetFace,#followFace {
+  border-radius:50%;width:57px;height:57px;border:1px solid #fff3d8cc;box-shadow:0 1px 8px #0d172766;flex:none
+}
+#watchStreet:enabled:hover {color:var(--brass);background:none}
+.game-shell:has(#drawer:not([hidden]),#incidentAlert:not([hidden]),#storyPopup:not([hidden]),.map-options[open],.time-jump[open]) #watchStreet {display:none}
+#walkPace {padding:5px 0;min-height:40px;background:none;border:none;font-size:14px;color:var(--muted);gap:8px}
+#walkPace:before {content:"";width:11px;height:11px;box-shadow:0 0 0 1px currentColor;border:3px solid var(--pine);border-radius:50%}
+#walkPace[aria-pressed=true] {color:var(--brass)}
+#walkPace[aria-pressed=true]:before {background:currentColor}
+#followFace {width:48px;height:48px}
+#followCard #stopFollowing {margin-left:0}
+#followCard .tracking {gap:10px}
+#followCard #inspectFollowed {background:none;border:0;color:var(--brass);padding-inline:4px}
+#followCard #followAction {margin-top:10px}
+#followCard.sign {padding-bottom:7px}
+#followCard #followName {font-weight:500}
+.rail.sign button:first-child {padding-left:0}
+.rail.sign button:last-child {padding-right:0}
+.rail.sign .active {box-shadow:none}
+.rail.sign .active svg {fill:#f4ca9240}
+
 .station {left:var(--left)}
 .utilities {right:var(--right)}
 .station h1,.map-options>summary,.time-jump>summary,.clock div {display:flex;align-items:center}
-.station h1 {font-size:22px;gap:10px;padding:0 17px 0 8px;letter-spacing:-.6px}
+.station h1 {font-size:27px;gap:9px;padding:0 19px 0 0;letter-spacing:-.6px}
 .crest {width:42px;height:38px;color:var(--brass);stroke-width:1.65}
 .clock {padding:0 16px;text-align:center;border-inline:1px solid #e7b86755;font-variant-numeric:tabular-nums;line-height:1.16}
 .clock div {gap:5px;font-size:17px}
@@ -52,12 +101,12 @@ summary::-webkit-details-marker {display:none}
 .map-options-panel p {margin:12px 0 0;font-size:14px}
 .rail {left:var(--left);bottom:var(--bottom)}
 .rail button {position:relative;gap:9px;padding-inline:16px;font-size:15px}
-.rail button+button:before {content:"";position:absolute;left:0;top:24%;bottom:24%;width:1px;background:#e7b86750}
+
 .rail svg {width:25px;height:25px;stroke-width:1.65}
 .rail .active,.utilities .active {color:var(--brass);box-shadow:inset 0 -3px currentColor}
 .rail .active svg {fill:#e7b86730;stroke-width:2}
 @media(hover:hover) {
-  :is(.station,.utilities,.rail)>button:hover,.time-jump>summary:hover,.map-options>summary:hover {background-color:#2c4841}
+  :is(.station,.utilities,.rail)>button:hover,.time-jump>summary:hover,.map-options>summary:hover {background-color:#12233166;color:var(--brass)}
 }
 #unreadCount {color:var(--brass);font-size:14px;font-weight:700}
 #returnView,#townNotice,#placeFocus {position:absolute;z-index:4;left:var(--left);top:calc(var(--top) + 66px);font-size:14px;padding:9px 14px;max-width:calc(100% - var(--left) - var(--right))}
@@ -101,6 +150,13 @@ summary::-webkit-details-marker {display:none}
 .game-shell:has(#drawer:not([hidden])) :is(#followCard,#placeFocus,#storyPopup,#incidentAlert),
 .game-shell:has(.map-options[open]) :is(#incidentAlert,#followCard,#storyPopup),
 body.cinematic .game-shell>:not(#townMap) {display:none!important}
+@media(min-width:701px) and (max-width:900px) {
+  #watchStreet {max-width:35vw}
+  #watchStreet strong {font-size:19px}
+  #watchStreet small {font-size:13px}
+  .game-shell:has(#followCard:not([hidden]),#incidentAlert:not([hidden]),#storyPopup:not([hidden])) .rail {max-width:calc(100vw - 398px)}
+  .rail button {min-width:0!important}
+}
 @media(max-width:940px) {
   .game-shell {--gutter:12px}
   .rail button {padding-inline:10px;gap:5px;font-size:14px}
@@ -110,7 +166,20 @@ body.cinematic .game-shell>:not(#townMap) {display:none!important}
   #townNotice {bottom:calc(var(--bottom) + 84px)}
 }
 @media(max-width:700px) and (min-height:541px), (max-width:540px) {
-  .game-shell {--gutter:10px}
+  .game-shell {--gutter:12px}
+  .station #toggleRun {margin-inline:3px 1px}
+  .rail.sign {padding:0}
+  #watchStreet {bottom:calc(var(--bottom) + 73px);left:var(--left);right:auto;max-width:calc(100% - var(--left) - var(--right))}
+  #watchStreet strong {font-size:20px}
+  #watchStreet small {margin-top:1px;font-size:13px}
+  #streetFace {width:48px;height:48px}
+  body:not(.cinematic) .game-shell:has(#watchStreet:not([hidden])) #townMap::after {
+    background:linear-gradient(to bottom,#111c25c9,#111c255c 54px,transparent 98px),
+      linear-gradient(to top,#0d1d24ed,#0d1d249f 102px,transparent 190px)
+  }
+  #followCard .tracking {gap:7px}
+  #followCard.sign {padding:10px 14px 4px}
+  #followCard #followAction {margin-top:6px}
   .station,.utilities {padding:4px}
   .station h1 {gap:5px;padding:0 9px 0 5px;font-size:19px}
   .clock {padding:0 8px}
@@ -152,7 +221,9 @@ body.cinematic .game-shell>:not(#townMap) {display:none!important}
   .game-shell {--gutter:6px}
   .station h1 {max-width:62px;font-size:16px;padding:0 4px}
   .clock {padding-inline:4px}
-  .utilities {top:calc(var(--top) + 61px)}
+  .utilities {top:var(--top)}
+  .station h1 {display:none}
+  .clock {border-left:0!important}
   .map-options-panel {max-height:calc(100dvh - 140px)}
   #townNotice,#placeFocus {max-width:calc(100% - 120px)}
 }
@@ -164,6 +235,11 @@ body.cinematic .game-shell>:not(#townMap) {display:none!important}
   .drawer {top:calc(var(--top) + 63px);width:min(367px,49vw)}
   .game-shell:has(#drawer:not([hidden])) .rail {display:none}
   #incidentAlert,#storyPopup,#followCard {width:min(340px,48vw)}
+  .game-shell:has(#followCard:not([hidden]),#incidentAlert:not([hidden]),#storyPopup:not([hidden])) .rail {display:none}
+  #watchStreet {max-width:40vw;gap:8px}
+  #streetFace {width:42px;height:42px}
+  #watchStreet strong {font-size:18px}
+  #watchStreet small {font-size:12px}
   #constructionBar {width:45vw;right:var(--right);left:auto;transform:none}
   #constructionBar p {display:none}
   .construction-actions {gap:4px}

@@ -1,3 +1,4 @@
+import { viewSpeed } from "./observation.js";
 import { crimeDirective } from "./crime.js";
 import { isPatrolling, patrolPoint, travelMode } from "./resident-behavior.js";
 import { commuteRoute } from "./navigation.js";
@@ -5,6 +6,11 @@ import { buildingDoor, toPercent, toPixels } from "./layout.js";
 import { WORLD, roomSize } from "./spaces.js";
 import { buildings } from "./constants.js";
 import { BUS_STOPS, SPEED, busDriverOnDuty, driveBus, nearestStop, planCommute, rideBus } from "./transit.js";
+
+// One turn of gaitPhase spans two complete left/right strides in the 3D rig.
+// Shorter legs take more steps to cross the same street at the same speed.
+export const strideRatio = person => person.isChild ? .72 : 1;
+export const gaitCycle = running => running ? 42 : 32;
 
 export function worldDistance(a, b) {
   return Math.hypot((a.x - b.x) * WORLD.width / 100, (a.y - b.y) * WORLD.height / 100);
@@ -136,7 +142,7 @@ export function advanceMovement(state,targets,elapsed) {
   const arrived=new Set();
   if(state.running===false || elapsed<=0)return arrived;
   const milliseconds=Math.min(elapsed,1000);
-  const seconds=milliseconds/1000*Math.min(state.speed??1,10);
+  const seconds=milliseconds/1000*Math.min(viewSpeed(state),10);
   // Update the driver before riders, regardless of resident list order.
   const service=runService(state,seconds);
   for(const person of state.people) {
@@ -196,7 +202,7 @@ export function advanceMovement(state,targets,elapsed) {
     if(directive && !m.route?.length && worldDistance(m,target)>=1.5) {m.moved=false;continue;}
     const running=travelMode(person)==="run";
     const travelled=travel(m,seconds,target,SPEED.walk*(running?1.6:1));
-    const turn=Math.PI*2, cycle=m.vehicle==="bike"?48:running?42:32;
+    const turn=Math.PI*2, cycle=m.vehicle==="bike"?48:gaitCycle(running)*strideRatio(person);
     m.gaitPhase=((m.gaitPhase||0)+Math.min(travelled/cycle*turn,milliseconds*.022))%turn;
     if(worldDistance(m,target)<1.5 && !m.route?.length) {
       if(patrol)m.patrolIndex=(m.patrolIndex+1)%4;

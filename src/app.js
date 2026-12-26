@@ -1,3 +1,4 @@
+import { activityRate, viewSpeed } from "./observation.js";
 import { initStories } from './stories.js';
 import { advanceDialogue, LINE_SECONDS, saveTranscript } from './dialogue.js';
 import { recordMoment, reactionFor } from './moments.js';
@@ -15,7 +16,7 @@ import { renderBuildingInspector, renderBuildingDirectory } from './inspector.js
 import { advanceActivities } from './activities.js';
 import { hasArrived } from './movement.js';
 import { settleFinances, distributeTreasury } from './economy.js';
-import { initUI, openPanel } from './ui.js';
+import { initUI, openPanel, exitCinema } from './ui.js';
 // Main application entry point
 import { gameConfig, buildings, jobs, names, genders, traits, skills, entryLevelJobs } from './constants.js';
 import { formatHour, clamp, randomItem } from './utils.js';
@@ -34,11 +35,15 @@ let resumeTimer = null;
 let resumeAfterEvents = false;
 let els, stories;
 let storage;
-try { storage=globalThis.localStorage; } catch {}
+// A shareable practice town for testing changes without touching a saved town.
+const demo = new URLSearchParams(globalThis.location?.search).get("demo") === "1";
+if (!demo) {
+  try { storage=globalThis.localStorage; } catch {}
+}
 function notify(message){state.notice={text:message,until:performance.now()+5000};}
 function updateSaveStatus(message){const el=document.querySelector('#saveStatus');if(el)el.textContent=message;}
 function persistTown(manual=false){
-  if(state.saveBlocked&&!manual)return;
+  if(demo || (state.saveBlocked&&!manual))return;
   const result=saveLocal(state,buildings,jobs,storage);
   if(result.ok){state.saveBlocked=false;updateSaveStatus(`Saved ${new Date(result.savedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`);if(manual)notify('Town saved on this device.');}
   else {updateSaveStatus('Save unavailable');if(manual)notify(result.error);}
@@ -108,6 +113,7 @@ function resetSimulation(options = {}) {
   els.closeEventModal.disabled = false;
   els.toggleRun.textContent = "Pause";
   state.followId=null;
+  state.walkAlong=false;
   state.recentEvents=[];
   state.moments = [];
   state.reactions = {};
@@ -789,7 +795,7 @@ function render() {
     cafe: () => { document.querySelector('#closeDrawer').click(); focusBuilding('restaurant'); },
     square: () => { document.querySelector('#closeDrawer').click(); focusBuilding('town-square'); },
   });
-  renderMap(state, els, selectPerson, { inspect: inspectBuilding, build: confirmConstruction, refreshStories: stories.update, refreshInspector: () => renderBuildingInspector(state, selectPerson) });
+  renderMap(state, els, selectPerson, { exitCinema: () => exitCinema(state), inspect: inspectBuilding, build: confirmConstruction, refreshStories: stories.update, refreshInspector: () => renderBuildingInspector(state, selectPerson) });
   renderBuildingDirectory();
   renderBuildingInspector(state, selectPerson);
   renderPeopleList(state, els, selectPerson);
@@ -869,8 +875,8 @@ function closeFriendModal() {
 // wall-clock interval can send residents to a new shift in a background tab.
 export function stepTownTime(milliseconds) {
   if (!state.running || document.visibilityState === 'hidden') return;
-  state.hourProgress += milliseconds * state.speed;
-  state.socialProgress += milliseconds * Math.sqrt(state.speed);
+  state.hourProgress += milliseconds * viewSpeed(state);
+  state.socialProgress += milliseconds * activityRate(state);
   if (state.hourProgress >= 28000) {
     state.hourProgress %= 28000;
     state.socialProgress = 0;
@@ -930,6 +936,16 @@ function init() {
     if(!person)return;
     state.selectedId=person.id;render();openPanel('person');
   });
+  document.querySelector('#watchStreet').addEventListener('click', e => {
+    const id = e.currentTarget.dataset.person;
+    if (!state.people.some(p => p.id === id && p.alive)) return;
+    selectPerson(id);
+    state.walkAlong = true;
+    if (!state.running) els.toggleRun.click();
+  });
+  document.querySelector('#walkPace').addEventListener('click', () => {
+    if (state.followId) state.walkAlong = !state.walkAlong;
+  });
   els.toggleRun.addEventListener("click", () => {
     if (!els.eventModal.hidden) return;
     state.running = !state.running;
@@ -987,6 +1003,7 @@ function init() {
   });
 
   els.speedSelect.addEventListener("change", () => {
+    state.walkAlong = false;
     state.speed = Number(els.speedSelect.value);
   });
 
@@ -1100,7 +1117,15 @@ function init() {
     if(backup.ok)restoreTown(backup.snapshot,'Recovered the previous backup. Time is paused.');
     else {resetSimulation({save:false});if(saved.error){state.saveBlocked=true;notify('Your stored save could not be read. It has been left untouched.');}}
   }
-  if(saved.ok)updateSaveStatus('Restored saved town');
+  if (demo) {
+    updateSaveStatus("Practice town · Autosave off");
+    document.querySelector("#saveNow").hidden = true;
+    document.querySelector("#restoreBackup").hidden = true;
+    document.querySelector(".save-tools p").textContent = "Reloading starts another town. Download a save to keep this one.";
+    document.querySelector(".setting-note").hidden = true;
+    notify("Practice town · Autosave off");
+  }
+  else if(saved.ok)updateSaveStatus('Restored saved town');
   else if(state.saveBlocked)updateSaveStatus('Save needs attention');
   else updateSaveStatus(storage?'Autosave ready':'Local save unavailable');
   syncControls();

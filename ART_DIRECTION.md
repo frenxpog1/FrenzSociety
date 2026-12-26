@@ -1,6 +1,22 @@
 # Willow Creek in miniature
 
-The default view now uses 3D geometry with a fixed angled camera. Roofs open when a building is inspected. A warm cream HUD, illustrated town badge and tool icons leave the center clear for the simulation. See [Rendering and design notes](RENDERING.md) for methods, references, and the distinction between decorative scenery and simulation systems.
+## Street-level pass
+
+A person walking through the square should carry a scene. At street scale, check the bend of a supporting knee, weight passing over a planted shoe, head turning toward the next street and a coat that follows its wearer. At town scale, judge a scene by the silhouettes of its trees and buildings, where people gather and what is happening at the crossing. Keep the middle of the screen clear.
+
+| Observation | Implementation | How to judge the next pass |
+| --- | --- | --- |
+| A rigid shoulder and a cuboid leg read as separate toys. | Tapered section meshes, a joint hierarchy, shaped profiles, hairlines and layered garments. The same characters appear in portraits. | Cover the name and compare the profile with the person in the street. Watch a child and an adult pass one another. |
+| At the old pace a walk covered 58 units per second with eight units per step. | Walking pace scales the whole town to 0.3× during follow, about 2.18 adult steps per second. A walk loads one foot for 59% of its cycle. A running stride has a short airborne interval. | Watch contact, weight transfer and toe release from the side. Pause on a corner, then resume. Tight turns and fast-forward still approximate contact. |
+| Small residents disappear in equally detailed scenery. | The orthographic view drops from 38° toward 24° as the player comes closer. Warm rim light separates the moving silhouettes from painted scenery. A foreground sightline keeps tracked residents visible. | Follow a pedestrian from shade into sunlight and across a shelter. Check the outline against leaves, panes and dark pavement. |
+| Reading an entire town ledger to remember a conversation is slow. | A profile includes up to three retained memories. It quotes the actual speaker and combines a street incident with its outcome. | Follow either speaker, check the profile before and after a reply, then reload the town. No fabricated memory appears. |
+
+### Research and limits
+
+- [AAPM&R on the phases of walking](https://now.aapmr.org/biomechanics-normal-gait/) and [Kovar, Schreiner and Gleicher on footskate](https://research.cs.wisc.edu/graphics/Gallery/kovar.vol/Cleanup/) informed the foot roll, fixed sole contact, and knee checks. These game poses use procedural timing and inverse kinematics.
+- [Grasso and colleagues on anticipatory steering](https://pubmed.ncbi.nlm.nih.gov/9774163/) informed the gaze lead into a corner. [Thunder Lotus on character animation](https://www.toonboom.com/thunder-lotus-games-on-animating-the-afterlife-in-spiritfarer) describes how characters can share actions and have distinct timing. Here, individual gestures vary by resident and activity.
+- [A watercolor art director on combining 3D actors and painted scenery](https://www.gamedeveloper.com/design/q-a-hand-painting-the-watercolor-world-of-i-dordogne-i-) and [SIGGRAPH on illustrative rendering](https://www.realtimerendering.com/advances/s2007/index.html) informed the treatment of silhouettes, rim lighting and controlled surface contrast. The brush texture stays fixed to the scenery as the camera moves.
+- The models are stylized. At close range, check for overlaps in crowds and during seated actions. The classic 2D map retains its own drawn figures. Use the [practice town](https://frenzsociety.vercel.app/?demo=1) to experiment without changing saved progress.
 
 ## Earlier illustrated map and current 2D fallback
 

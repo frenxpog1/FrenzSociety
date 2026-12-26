@@ -5,6 +5,8 @@ import * as T from "../vendor/three.module.min.js";
 // instance attributes. Neither scenery nor moving parts need a scene node apiece.
 const geometries = new Map();
 function geometry(key) {
+  // Authored shared meshes participate in the same instance pools as primitives.
+  if (key.isBufferGeometry) return key;
   if (!geometries.has(key)) {
     let shape;
     if (key === "ball") shape = new T.IcosahedronGeometry(1, 1);
@@ -64,14 +66,16 @@ export function makeKit(materials, dynamic = false) {
   const group = new T.Group(),
     pools = new Map();
   const origin = new T.Object3D();
+  const parents = [];
+  let depth = 0;
   let useOrigin = false;
   function put(kind, shape, paint) {
     // Large tree populations are grouped by district for camera culling.
     const region =
-      !dynamic && shape === "ball" && (Math.abs(token.position.x) > 160 || Math.abs(token.position.z) > 160)
+      !dynamic && (shape === "ball" || shape.userData?.foliage) && (Math.abs(token.position.x) > 160 || Math.abs(token.position.z) > 160)
         ? Math.floor(token.position.x / 520) + "," + Math.floor(token.position.z / 520)
         : "";
-    const key = kind + ":" + shape + ":" + region;
+    const key = kind + ":" + (shape.isBufferGeometry ? shape.id : shape) + ":" + region;
     let pool = pools.get(key);
     if (!pool) {
       pool = { n: 0, shape, kind, matrices: [], colors: [] };
@@ -140,6 +144,30 @@ export function makeKit(materials, dynamic = false) {
     cylinder,
     beam,
     sign,
+    // Push a joint relative to the current frame. Reuse the tiny matrix stack
+    // so a crowd creates no per-bone Object3Ds, materials or GPU resources.
+    joint(x, y, z, twist = 0, tilt = 0, roll = 0, w = 1, h = 1, d = 1) {
+      (parents[depth++] ??= new T.Matrix4()).copy(origin.matrix);
+      token.position.set(x, y, z);
+      token.scale.set(w, h, d);
+      token.rotation.set(tilt, twist, roll, "YXZ");
+      token.updateMatrix();
+      origin.matrix.multiply(token.matrix);
+    },
+    endJoint() {
+      origin.matrix.copy(parents[--depth]);
+    },
+    model(shape, x, y, z, w, h, d, paint, ry, rx, rz) {
+      part("paint", shape, x, y, z, w, h, d, paint, ry, rx, rz);
+    },
+    // Profiles run from 0 at the upper joint to -1 at the lower joint.
+    limb(shape, from, to, width, paint) {
+      direction.set(from[0] - to[0], from[1] - to[1], from[2] - to[2]);
+      token.position.fromArray(from);
+      token.scale.set(width, direction.length(), width);
+      token.quaternion.setFromUnitVectors(dy, direction.normalize());
+      put("paint", shape, paint);
+    },
     start() {
       useOrigin = false;
       for (const p of pools.values()) p.n = 0;
