@@ -74,9 +74,21 @@ let facade = false,
 export function cameraFrame() {
   return { ...atScreen(width / 2, height / 2), zoom: camera.zoom };
 }
-// A single bookmark survives Show → Follow → Profile and manual panning.
-// It belongs to this map view only and is deliberately absent from save data.
-let bookmark = null;
+// Keep the town view underneath a single incident detour. Neither is saved.
+// Reframing the same scene or switching witnesses must not push more entries.
+let bookmark = null, interrupted = null;
+function updateReturnLabel() {
+  const label = document.querySelector("#returnLabel");
+  const person = interrupted && state.people.find(p => p.id === interrupted.id && p.alive);
+  if (!person || !state.motion[person.id]) interrupted = null;
+  const text = interrupted ? "Back to " + person.name + (state.running ? "" : " (Paused)") : "Previous view";
+  if (label.textContent !== text) label.textContent = text;
+}
+export function rememberIncidentFollow() {
+  if (interrupted || !state.followId || !bookmark) return;
+  interrupted = { id: state.followId, zoom: camera.zoom, walkAlong: state.walkAlong };
+  updateReturnLabel();
+}
 function rememberView() {
   if (bookmark || !canvas) return;
   bookmark = { ...cameraFrame(), focusedBuilding, facade, interiors };
@@ -84,6 +96,21 @@ function rememberView() {
 }
 export function returnView() {
   if (!bookmark) return;
+  updateReturnLabel();
+  if (interrupted) {
+    const { id, zoom, walkAlong } = interrupted;
+    interrupted = null;
+    updateReturnLabel();
+    select(id);
+    state.walkAlong = walkAlong;
+    camera.zoom = zoom;
+    scale = baseScale() * zoom;
+    const point = toPixels(state.motion[id]);
+    center(point.x, point.y);
+    constrain();
+    canvas.focus();
+    return;
+  }
   const view = bookmark;
   stopFollowing();
   clearFocus();
@@ -99,6 +126,7 @@ export function returnView() {
 export function frameIncident(incident) {
   if (!canvas || !incident) return;
   rememberView();
+  rememberIncidentFollow();
   const from = cameraFrame();
   stopFollowing();
   clearFocus();
@@ -258,7 +286,8 @@ export function zoomWorld(delta, x = width / 2, y = height / 2) {
   constrain();
 }
 export function resetCamera() {
-  bookmark = null;
+  bookmark = interrupted = null;
+  updateReturnLabel();
   document.querySelector("#returnView").hidden = true;
   stopFollowing();
   clearFocus();
@@ -708,6 +737,7 @@ function drawConstruction() {
 }
 let nextSuggestion = 0, lastDrawAt = 0;
 function syncObservation(now) {
+  if (interrupted) updateReturnLabel();
   const pace = document.querySelector("#walkPace");
   const active = !!(state.followId && state.walkAlong);
   const speed = viewSpeed(state);

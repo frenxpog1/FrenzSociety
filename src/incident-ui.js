@@ -1,7 +1,7 @@
 import { placeMarker } from "./marker-layout.js";
 import { liveIncidents } from "./incidents.js";
 import { buildings } from "./constants.js";
-import { frameIncident, incidentPoint } from "./world.js";
+import { frameIncident, incidentPoint, rememberIncidentFollow } from "./world.js";
 import { formatHour } from "./utils.js";
 
 const warning = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 1.8 21h20.4ZM12 9v5m0 3v.5"/></svg>Live';
@@ -74,6 +74,7 @@ export function incidentUI(state, selectPerson) {
     follow.textContent = "Follow " + state.people.find(p=>p.id===c.victimId).name;
     follow.addEventListener("click",()=>{
       dismissed.add(c.id);
+      rememberIncidentFollow();
       selectPerson(c.victimId);
       get("worldCanvas")?.focus();
     });

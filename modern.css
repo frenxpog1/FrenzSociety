@@ -114,7 +114,8 @@ summary::-webkit-details-marker {display:none}
 }
 #unreadCount {color:var(--brass);font-size:14px;font-weight:700}
 #returnView,#townNotice,#placeFocus {position:absolute;z-index:4;left:var(--left);top:calc(var(--top) + 66px);font-size:14px;padding:9px 14px;max-width:calc(100% - var(--left) - var(--right))}
-#returnView {gap:10px}
+#returnView {gap:10px;min-height:44px}
+#returnLabel {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #returnView svg {width:18px;color:var(--brass)}
 #townNotice {top:auto;bottom:calc(var(--bottom) + 68px);max-width:min(365px,100% - var(--left) - var(--right));pointer-events:none}
 .game-shell:has(#returnView:not([hidden])) #placeFocus {top:calc(var(--top) + 119px)}
