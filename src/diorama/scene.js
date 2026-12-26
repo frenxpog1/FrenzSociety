@@ -7,7 +7,6 @@ import { buildLandscape } from "./landscape.js";
 import { terrain, buildPaths } from "./terrain.js";
 import { drawLife } from "./life.js";
 import { pitch, yaw, project } from "./projection.js";
-import { nightAmount } from "../resident-behavior.js";
 import { toPixels } from "../layout.js";
 import { roomSize } from "../spaces.js";
 
@@ -19,6 +18,25 @@ export function blocksView(lot, target) {
   const height = tower ? (lot.b.type === "church" ? 197 : 140) : lot.b.type === "office" ? 110 : 90;
   const reach = target.w * 0.45 + target.h * 0.23 + (tower ? 23 : lot.w * 0.42);
   return Math.abs(p.x) < reach && p.y < height * 0.79 + target.w * 0.14 + target.h * 0.28 + 12;
+}
+
+// A resident's destination may be set several blocks before they arrive.
+// Only warm the windows of the room they physically occupy.
+export function occupiedLots(rooms, state) {
+  const occupied = new Set();
+  for (const person of state.people) {
+    if (!person.alive) continue;
+    const motion = state.motion[person.id];
+    if (motion?.vehicle) continue;
+    if (!motion) {
+      occupied.add(person.locationId);
+      continue;
+    }
+    const { x, y } = toPixels(motion);
+    const room = rooms.find(r => Math.abs(x - r.x) < r.w / 2 && Math.abs(y - r.z) < r.h / 2);
+    if (room) occupied.add(room.b.id);
+  }
+  return occupied;
 }
 
 export function createScene(container, fallback) {
@@ -63,8 +81,9 @@ export function createScene(container, fallback) {
   sun.position.set(-410, 2130, 2010);
   scene.add(sun, sun.target, sky);
   const materials = palette(),
+    figures = materials.paint.clone(),
     land = makeKit(materials),
-    dynamic = makeKit(materials, true);
+    dynamic = makeKit({ ...materials, paint: figures }, true);
   const water = terrain(land);
   buildCountryside(land);
   scene.add(land.finish(), dynamic.group);
@@ -81,12 +100,13 @@ export function createScene(container, fallback) {
     preview,
     previewType,
     previousFrame = "",
+    previousMotion,
     people = [];
   const previewMat = new T.MeshLambertMaterial({ transparent: true, opacity: 0.69, depthWrite: false });
   const indoor = { ...materials, paint: materials.paint.clone() };
   const model = (b, inside = false, ghost = false) => {
     const k = makeKit(
-      ghost ? { ...materials, paint: previewMat, glass: previewMat } : inside ? indoor : materials,
+      ghost ? { ...materials, paint: previewMat, glass: previewMat, lamp: previewMat } : inside ? indoor : materials,
     );
     if (inside) {
       buildInterior(k, b);
@@ -134,6 +154,7 @@ export function createScene(container, fallback) {
       if (lot.open === open && (!open || lot.style === b.interiorStyle)) continue;
       if (lot.group) release(lot.group);
       lot.group = model(b, open);
+      lot.panes = lot.group.children.filter(mesh => mesh.material === materials.glass);
       lot.open = open;
       lot.style = b.interiorStyle;
       lot.group.position.set(x, 0, z);
@@ -151,26 +172,39 @@ export function createScene(container, fallback) {
       previewMat.color.set(mode.issue ? "#ff8173" : "#a7ffce");
     }
   }
-  const mist = new T.Color("#495f82");
-  const sunlight = new T.Color("#ffebc5"),
-    moonlight = new T.Color("#a0b5fa");
-  const daylight = new T.Color("#fffcf4"),
-    twilight = new T.Color("#8aa7eb");
-  function light(hour) {
-    const night = nightAmount(hour);
+  const mist = new T.Color("#3b5572");
+  const sunlight = new T.Color("#ffebcc"),
+    moonlight = new T.Color("#8faed4");
+  const daylight = new T.Color("#daeaff"),
+    twilight = new T.Color("#7895c7");
+  const loam = new T.Color("#d6c5ab"), shade = new T.Color("#4c6180");
+  function light(hour, rooms, state) {
+    const night = hour < 12 ? 1 - T.MathUtils.smoothstep(hour, 5, 8) : T.MathUtils.smoothstep(hour, 17, 20);
     const warm = Math.max(0, 1 - Math.min(Math.abs(hour - 7), Math.abs(hour - 18)) / 3);
     sun.color.copy(sunlight).lerp(moonlight, night);
     sun.color.g *= 1 - 0.16 * warm;
     sun.color.b *= 1 - 0.28 * warm;
-    sun.intensity = 2.25 - night * 1.3;
+    sun.intensity = 2.36 - night * 1.48;
     sky.color.copy(daylight).lerp(twilight, night);
     scene.fog.color.copy(sunlight).lerp(mist, night);
-    sky.intensity = 1.85 - night * 0.62;
-    sky.groundColor.set(night > 0.5 ? "#586989" : "#e6ceba");
-    materials.glass.emissiveIntensity = night * 1.09;
+    sky.intensity = 1.8 - night * 0.44;
+    sky.groundColor.copy(loam).lerp(shade, night);
+    materials.glass.emissiveIntensity = night * 0.91;
+    materials.lamp.emissiveIntensity = night * 0.69;
+    // A subtle bounce on moving subjects keeps silhouettes legible even
+    // between lamps. This reuses the same shader and shadow map.
+    figures.color.setRGB(1 + night * 0.97, 1 + night * 0.62, 1 + night * 0.32);
+    figures.emissive.setRGB(0.009 * night, 0.006 * night, 0.004 * night);
+    if (night > 0) {
+      const occupied = occupiedLots(rooms, state);
+      for (const room of rooms) {
+        for (const pane of room.panes)
+          pane.material = occupied.has(room.b.id) ? materials.glass : materials.unlit;
+      }
+    }
     indoor.paint.emissive.set("#ffce92");
     indoor.paint.emissiveIntensity = night * 0.045;
-    materials.light.opacity = night * 0.49;
+    materials.light.opacity = night * 0.38;
   }
   function render({
     state,
@@ -191,6 +225,7 @@ export function createScene(container, fallback) {
       state.activitySeconds,
       state.day,
       state.hour,
+      state.hourProgress,
       width,
       height,
       scale,
@@ -198,9 +233,11 @@ export function createScene(container, fallback) {
       center.y,
       state.people.length,
     ].join("/");
-    // Do not resubmit a static paused view to the GPU.
+    // Importing a different paused town can keep the time, population and
+    // camera identical but replace every resident position and lit window.
     if (
       previousFrame === frame &&
+      previousMotion === state.motion &&
       !state.running &&
       !renderer.shadowMap.needsUpdate &&
       !state.buildMode &&
@@ -208,6 +245,7 @@ export function createScene(container, fallback) {
     )
       return people;
     previousFrame = state.buildMode ? "" : frame;
+    previousMotion = state.motion;
     const pixelRatio = Math.min(devicePixelRatio || 1, 1.6, Math.sqrt(2700000 / (width * height)));
     const w = Math.round(width * pixelRatio),
       h = Math.round(height * pixelRatio);
@@ -219,15 +257,17 @@ export function createScene(container, fallback) {
     camera.position.set(center.x, 0, center.y).addScaledVector(direction, 5200);
     camera.lookAt(center.x, 0, center.y);
     camera.updateProjectionMatrix();
-    light(state.hour);
+    const rooms = [...lots.values()];
+    light(state.hour + (state.hourProgress || 0) / 28000, rooms, state);
     water.offset.y = (state.activitySeconds || 0) * 0.022;
     people = drawLife(
       dynamic,
       state,
-      [...lots.values()],
+      rooms,
       visible,
       buildings.find((b) => b.type === "square"),
       ponds,
+      scale,
     );
     renderer.render(scene, camera);
     return people;

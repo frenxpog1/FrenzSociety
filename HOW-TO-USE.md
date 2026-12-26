@@ -6,14 +6,15 @@ Your simulator is now **fully modular** with clean separation of concerns!
 
 ## 🚀 Quick Start
 
-### To Run the Simulator:
+[Play Willow Creek online](https://frenzsociety.vercel.app/) or double-click **Play Willow Creek.command** on macOS. Both options open the hosted game without starting a local server.
+
+### Optional local development
+
 ```bash
-./start-dev.sh
+npm start
 ```
 
-Then open: **http://localhost:8000**
-
-That's it! The modular version is now the main version.
+Open [the local preview](http://127.0.0.1:8000/) to test unpublished changes.
 
 ## 📂 Modular Structure
 

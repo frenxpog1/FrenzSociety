@@ -32,7 +32,7 @@ export function busStops(k, visible) {
   }
 }
 
-function bicycle(k, color, phase) {
+export function bicycle(k, color, phase) {
   k.shade(0, 0, 6, 14, .4, .62);
   for (const end of [-5.7, 5.7]) {
     // Open rims. The tire is rotationally symmetric, only its spokes turn.

@@ -4,7 +4,7 @@ import { roomSize } from "../spaces.js";
 import { entrancePaths } from "../navigation.js";
 
 // Tiled, seeded, multiscale grain. These small textures only exist in memory.
-function surface(group, x, z, w, d, y, type) {
+function makeTile(type) {
   const el = document.createElement("canvas"),
     n = 512;
   el.width = el.height = n;
@@ -30,10 +30,10 @@ function surface(group, x, z, w, d, y, type) {
     };
   });
   const base = {
-    grass: [146, 177, 88],
-    road: [111, 120, 122],
-    water: [69, 162, 172],
-    stone: [203, 194, 170],
+    grass: [124, 151, 92],
+    road: [87, 94, 98],
+    water: [62, 134, 144],
+    stone: [189, 181, 161],
   }[type];
   const pixels = ctx.createImageData(n, n);
   for (let j = 0; j < n; j++)
@@ -42,7 +42,7 @@ function surface(group, x, z, w, d, y, type) {
         broad = layers[0](i, j) * 30 + layers[1](i, j) * 17;
       const grain = (random() - 0.5) * 18 + layers[2](i, j) * 18 + layers[3](i, j) * 10;
       for (let k = 0; k < 3; k++) {
-        const tint = type === "grass" ? [1.3, 0.85, 0.32][k] : type === "water" ? 0.9 : 0.23;
+        const tint = type === "grass" ? [1.3, 0.85, 0.32][k] : type === "water" ? 0.9 : 0.48;
         pixels.data[index + k] = base[k] + broad * tint + grain * (type === "water" ? 0.12 : 0.75);
       }
       pixels.data[index + 3] = 255;
@@ -60,10 +60,28 @@ function surface(group, x, z, w, d, y, type) {
       ctx.fillStyle = random() > 0.4 ? "#e0fff659" : "#2055682b";
       ctx.fillRect(random() * n, random() * n, 4 + random() * 24, 1 + random() * 1.9);
     }
+  } else if (type === "road") {
+    // Fine aggregate and a few old seams below the fresh asphalt patches.
+    for (let i = 0; i < 880; i++) {
+      ctx.fillStyle = i % 2 ? "#28303650" : "#e5d9c338";
+      ctx.fillRect(random() * n, random() * n, random() * 2 + 1, 1.2);
+    }
+    for (let i = 0; i < 6; i++) {
+      let x = 32 + random() * 440, z = 32 + random() * 410;
+      ctx.strokeStyle = "#30373e58";
+      ctx.beginPath();
+      ctx.moveTo(x, z);
+      for (let j = 0; j < 7; j++) {
+        x += random() * 11 - 4;
+        z += random() * 9;
+        ctx.lineTo(x, z);
+      }
+      ctx.stroke();
+    }
   } else if (type === "stone") {
     for (let j = 0; j < n; j += 32)
       for (let i = 0; i < n; i += 32) {
-        ctx.fillStyle = random() < 0.5 ? "#72533c10" : "#fffcdf20";
+        ctx.fillStyle = random() < 0.5 ? "#72533c1c" : "#fffcdf26";
         ctx.fillRect(i, j, 32, 32);
         ctx.strokeStyle = "#786e5e55";
         ctx.strokeRect(i + 0.5, j + 0.5, 31.5, 31.5);
@@ -72,21 +90,30 @@ function surface(group, x, z, w, d, y, type) {
   const map = new T.CanvasTexture(el);
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = map.wrapT = T.RepeatWrapping;
-  const tile = { grass: 560, road: 210, water: 260, stone: 192 }[type];
-  map.repeat.set(w / tile, d / tile);
   map.anisotropy = 4;
-  const mesh = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshLambertMaterial({ map }));
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(x, y, z);
-  mesh.userData.surface = true;
-  mesh.receiveShadow = true;
-  group.add(mesh);
   return map;
 }
 export function terrain(k) {
-  const group = k.group;
-  surface(group, 1150, 800, 12000, 11000, 0, "grass");
-  const water = surface(group, -6, 800, 156, 11000, 0.16, "water");
+  // Generate each tile once. Different stretches of pavement only need
+  // different UV scales, so they can share the texture and material.
+  const materials = {};
+  function surface(x, z, w, d, y, type) {
+    const material = materials[type] ??= new T.MeshLambertMaterial({ map: makeTile(type) });
+    const tile = { grass: 560, road: 210, water: 260, stone: 192 }[type];
+    const plane = new T.PlaneGeometry(w, d);
+    const uv = plane.attributes.uv;
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, uv.getX(i) * w / tile, uv.getY(i) * d / tile);
+    const mesh = new T.Mesh(plane, material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, y, z);
+    mesh.userData.surface = true;
+    mesh.receiveShadow = true;
+    k.group.add(mesh);
+    return material.map;
+  }
+  surface(1150, 800, 12000, 11000, 0, "grass");
+  const water = surface(-6, 800, 156, 11000, 0.16, "water");
   let seed = 1138;
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   for (let z = -950; z < 2650; z += 7) {
@@ -118,7 +145,7 @@ export function terrain(k) {
         k.box(east ? a : v + b, y - h / 2, east ? v + b : a, east ? len : dep, h, east ? dep : len, col);
       };
       const strip = (a, b, len, dep, height, style) =>
-        surface(group, east ? a : v + b, east ? v + b : a, east ? len : dep, east ? dep : len, height, style);
+        surface(east ? a : v + b, east ? v + b : a, east ? len : dep, east ? dep : len, height, style);
       strip(mid, 0, span, asphalt, east ? 0.43 : 0.49, "road");
       for (const sign of [-1, 1]) {
         const outer = [start, ...cross.map((p) => p + pavement / 2)];
@@ -127,16 +154,22 @@ export function terrain(k) {
           const len = ends[i] - outer[i],
             center = (ends[i] + outer[i]) / 2;
           strip(center, sign * 42, len, 24, 1, "stone");
-          plate(center, sign * 31.2, len, 2.4, 1.25, "#ede3cb", 1.24);
-          plate(center, sign * 53, len, 2, 1.05, "#baaf98", 1);
-          plate(center, sign * 27, len, 1, 0.62, "#ebe6cd");
+          plate(center, sign * 31.2, len, 2.4, 1.25, "#cec5ad", 1.24);
+          plate(center, sign * 53, len, 2, 1.05, "#aa9f8b", 1);
+          plate(center, sign * 27, len, 1, 0.62, "#c7c2ab");
+          // Drain grates at the low points just before crossings.
+          const grate = sign < 0 ? ends[i] - 40 : outer[i] + 40;
+          plate(grate, sign * 28, 12, 4, 0.68, "#384144");
+          for (let t = -5; t < 6; t += 2)
+            plate(grate + t, sign * 28, 0.7, 3.5, 0.75, "#7b817c");
           for (let a = outer[i] + 36; a < ends[i] - 40; a += 35) {
-            plate(a, sign * 1.15, 17, 0.92, 0.63, "#f1d187");
+            plate(a, sign * 1.15, 16 + random() * 1.5, 0.92, 0.63, random() < 0.17 ? "#af956b" : "#d7b574");
           }
         }
         for (const t of cross) {
-          for (let i = -24; i <= 24; i += 6) plate(t + sign * 59, i, 13, 3, 0.74, "#f1efdc");
-          plate(t + sign * 74, -sign * 14, 2, 24, 0.75, "#f1efdc");
+          for (let i = -24; i <= 24; i += 6)
+            plate(t + sign * 59, i, 13, 3, 0.74, Math.abs(i) === 18 ? "#bbb8a9" : "#e1dac4");
+          plate(t + sign * 74, -sign * 14, 2, 24, 0.75, "#e1dac4");
           plate(t + sign * 42, sign * 42, 24, 24, 1, "#d3cab2", 1);
           for (const offset of [-7, 7]) {
             plate(t + sign * 42 + offset, sign * 32, 7, 3, 1.2, "#dca658");
@@ -171,8 +204,13 @@ export function buildPaths(kit, buildings) {
         angle = Math.atan2(dx, dz);
       const x = (a.x + b.x) / 2,
         z = (a.y + b.y) / 2;
-      kit.box(x, 0.18, z, 17, 0.33, len + 16, "#b5a27e", angle);
-      kit.box(x, 0.34 + 0.006 * (i % 4), z, 14, 0.19, len + 14, "#e2d2ac", angle);
+      // Rounded joins keep the edging continuous at diagonal turns.
+      kit.box(x, 0.18, z, 17, 0.33, len + 0.2, "#a99776", angle);
+      kit.box(x, 0.34 + 0.006 * (i % 4), z, 14, 0.19, len + 0.2, "#d7c6a4", angle);
+      if (i > 1) {
+        kit.cylinder(a.x, 0.16, a.y, 8.5, 8.5, 0.32, "#a99776");
+        kit.cylinder(a.x, 0.32, a.y, 7, 7, 0.19, "#d7c6a4");
+      }
       for (let j = 5; j < len - 2; j += 9)
         kit.box(a.x + (j * dx) / len, 0.465, a.y + (j * dz) / len, 13, 0.05, 0.46, "#c3b390", angle);
     }

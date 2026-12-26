@@ -42,7 +42,9 @@ export function palette() {
   const radial = glowTexture();
   return {
     paint: new T.MeshLambertMaterial(),
-    glass: new T.MeshLambertMaterial({ emissive: "#ffb550", emissiveIntensity: 0 }),
+    glass: new T.MeshLambertMaterial({ emissive: "#ffbd73", emissiveIntensity: 0 }),
+    lamp: new T.MeshLambertMaterial({ emissive: "#ffc36d", emissiveIntensity: 0 }),
+    unlit: new T.MeshLambertMaterial(),
     shade: new T.MeshBasicMaterial({ map: radial, transparent: true, opacity: 0.42, depthWrite: false }),
     light: new T.MeshBasicMaterial({
       map: radial,
@@ -103,7 +105,7 @@ export function makeKit(materials, dynamic = false) {
     token.quaternion.setFromUnitVectors(dy, direction.normalize());
     put("paint", "box", paint);
   }
-  function sign(x, y, z, w, h, text, bg, fg, ry = 0) {
+  function sign(x, y, z, w, h, text, bg, fg, ry = 0, enamel = false) {
     const canvas = document.createElement("canvas");
     canvas.width = 384;
     canvas.height = Math.max(48, Math.round((384 * h) / w));
@@ -113,7 +115,13 @@ export function makeKit(materials, dynamic = false) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = fg;
-    ctx.font = "800 " + Math.round(canvas.height * 0.68) + "px system-ui, sans-serif";
+    if (enamel) {
+      ctx.strokeStyle = "#cda668";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+    }
+    ctx.font = "bold " + Math.round(canvas.height * 0.68) +
+      (enamel ? "px Georgia, serif" : "px system-ui, sans-serif");
     ctx.fillText(text, 192, canvas.height * 0.48, 344);
     const map = new T.CanvasTexture(canvas);
     map.colorSpace = T.SRGBColorSpace;
@@ -143,6 +151,9 @@ export function makeKit(materials, dynamic = false) {
       origin.scale.setScalar(scale);
       origin.updateMatrix();
     },
+    resetOrigin() {
+      useOrigin = false;
+    },
     gable(x, y, z, w, rise, d, paint, ry) {
       part("paint", "gable", x, y, z, w, rise, d, paint, ry);
     },
@@ -150,10 +161,15 @@ export function makeKit(materials, dynamic = false) {
       part("paint", "ball", x, y, z, a, b, c, paint);
     },
     glass(x, y, z, w, h, d, paint, ry) {
-      part("glass", "box", x, y, z, w, h, d, paint, ry);
-      if (!dynamic && paint.toLowerCase() === "#fff0ba" && y > 12) {
-        part("light", "flat", x, 1.35, z, 112, 1, 112, "#ffad57");
-        part("light", "halo", x, y, z, 30, 30, 1, "#ffb452", yaw, -pitch);
+      const lamp = !dynamic && paint === "#fff0ba" && y > 12;
+      part(lamp && materials.lamp ? "lamp" : "glass", "box", x, y, z, w, h, d, paint, ry);
+      if (lamp) {
+        // Door sconces spill onto the steps. Lanterns cast a small warm spot
+        // over the curb, leaving the road in cool shadow.
+        const porch = y < 24;
+        part("light", "flat", x, porch ? 3.7 : 1.35, z + (porch ? 10 : 0),
+          porch ? 34 : 61, 1, porch ? 40 : 57, "#ffb368");
+        part("light", "halo", x, y, z, 14, 14, 1, "#ffbb75", yaw, -pitch);
       }
     },
     poolOfLight(x, z, w, d) {

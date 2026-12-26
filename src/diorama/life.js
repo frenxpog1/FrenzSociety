@@ -6,6 +6,7 @@ import { reactionFor } from "../moments.js";
 import { speakerFor } from "../dialogue.js";
 import { turns, busStops, drawVehicle } from "./vehicles.js";
 import { cafe } from "../spaces.js";
+import { travelMode } from "../resident-behavior.js";
 
 const seats = new Set(["typing", "studying", "eating", "sitting"]);
 function pedalLeg(k, side, phase, waist, trousers) {
@@ -21,7 +22,144 @@ function pedalLeg(k, side, phase, waist, trousers) {
   k.box(x, ankle, z + .32, 1.93, 1.47, 3.15, "#373335");
 }
 
-function figure(k, state, p, m, x, z, time, room, ride) {
+const ink = "#2c2c2c", brass = "#e7b867", ivory = "#fff5db";
+const sides = [-1, 1];
+
+// The head is just over one fifth of a standing figure. Keep hair, hats and
+// coats recognizable from above, adding the small features only at close range.
+function face(k, a, y, t, close, mood, speaking, masked, prone) {
+  const cap = a.role === "police" || a.role === "driver";
+  const cook = a.role === "cook";
+  k.ball(0, y, 0, 1.56 + (a.seed % 7) * .035, 2.09, 1.78, a.skin);
+  k.ball(0, y + 1.19, -.27, 1.88, 1.17, 1.87, a.hair);
+  k.ball(0, y + .37, -.99, 1.71, 1.74, 1.08, a.hair);
+  if (a.hairstyle === 3) k.ball(0, y + .96, -2.05, 1.25, 1.23, 1.1, a.hair);
+  if (a.hairstyle === 2) {
+    k.ball(0, y - .92, -1.34, 1.85, 2.7, .98, a.hair);
+    for (const s of sides) k.ball(s * 1.55, y - .52, -.48, .42, 2.36, .93, a.hair);
+  }
+  if (cap) {
+    const band = a.role === "driver" ? "#175d53" : "#253750";
+    k.cylinder(0, y + 1.84, 0, 2.08, 1.92, 1.17, band, 12);
+    k.cylinder(0, y + 1.35, 0, 1.97, 1.97, .21, a.role === "driver" ? brass : "#142035", 12);
+    k.box(0, y + 1.15, 1.71, 3.12, .21, 1.77, "#1d3042", 0, .1);
+    k.ball(0, y + 1.87, 2.01, .35, .4, .13, brass);
+  } else if (cook) {
+    k.cylinder(0, y + 1.94, 0, 1.99, 1.99, 1.43, "#edeada", 12);
+    k.ball(0, y + 2.84, 0, 2.43, 1.13, 2.48, "#fff9e9");
+    for (const s of sides) k.ball(s * 1.03, y + 2.72, .87, 1.37, 1.21, 1.44, "#fff9e9");
+  } else {
+    if (a.hairstyle === 1) k.ball(.25, y + 1.96, .26, 1.61, 1.01, 1.58, a.hair);
+    if (a.hairstyle === 4) k.ball(.28, y + 1.02, 1.16, 1.41, .59, .67, a.hair);
+    else k.ball(-.65, y + 1.19, .99, 1.01, .66, .78, a.hair);
+  }
+  if (masked) k.box(0, y - .91, 1.43, 2.76, 1.46, .86, "#25344a");
+  if (!close) return;
+  const alarm = mood === "scared", smile = ["happy", "excited", "relieved"].includes(mood);
+  const brow = mood === "angry" ? .35 : mood === "sad" || alarm ? -.31 : -.07;
+  for (const s of sides) {
+    k.ball(1.59 * s, y - .15, .04, .29, .48, .29, a.skin);
+    k.ball(1.53 * s, y + .75, .43, .29, .75, .58, a.hair);
+    const blink = prone || t % 5.4 < .12;
+    k.ball(.68 * s, y - .09, 1.6, .15, blink ? .042 : alarm ? .29 : .21, .16, ink);
+    if (!blink) k.ball(.68 * s - .044, y - .041, 1.744, .043, .044, .037, ivory);
+    k.box(.69 * s, y + .39, 1.56, .65, .12, .16, a.hair, s * .45, 0, s * brow);
+    if (a.glasses) {
+      for (const d of sides) {
+        k.box(.69 * s, y - .08 + d * .42, 1.82, 1.14, .075, .09, ink);
+        k.box(.69 * s + d * .55, y - .08, 1.82, .08, .86, .09, ink);
+      }
+      k.beam(s * 1.27, y + .24, 1.82, s * 1.73, y + .24, .09, .1, ink);
+    }
+  }
+  if (!masked) {
+    k.ball(0, y - .44, 1.68, .21, .29, .23, a.skin);
+    const open = speaking ? .1 + .14 * Math.abs(Math.sin(t * 11)) : alarm ? .31 : .071;
+    k.ball(0, y - .97, 1.5, alarm ? .25 : .39, open, .1, "#622f27");
+    if (!alarm && !speaking) {
+      const curve = smile ? .13 : mood === "sad" || mood === "angry" ? -.06 : .046;
+      for (const s of sides) k.beam(.21 * s, y - .97, 1.54, .46 * s, y - .97 + curve, 1.49, .105, "#622f27");
+    }
+  }
+  if (a.glasses) k.box(0, y + .11, 1.82, .28, .08, .1, ink);
+}
+
+function clothing(k, a, waist, shoulder, close) {
+  const width = 4.08 + (a.seed % 7) * .09;
+  const uniform = a.role === "driver" || a.role === "police";
+  const apron = a.role === "cook" || a.role === "server";
+  k.box(0, waist + .02, 0, 4, 1.44, 2.94, a.trousers);
+  k.box(0, (waist + shoulder) / 2 + .28, 0, width - .51, shoulder - waist -.24, 2.68, a.shirt);
+  k.ball(0, shoulder - .27, 0, width * .61, 1.2, 1.52, a.shirt);
+  k.cylinder(0, shoulder + 1.05, 0, .81, .83, 1.78, a.skinShade, 8);
+  k.cylinder(0, shoulder + .85, 0, .99, 1.15, .42, a.shirtShade, 8);
+  if (a.jacket) {
+    k.box(0, waist + 2.3, -.97, width + .38, 6.69, 1.32, a.shirtShade);
+    for (const s of sides) {
+      k.box(s * 1.51, waist + 2.34, .28, 1.45, 6.75, 2.53, a.shirtShade, 0, 0, -s * .037);
+      k.beam(s * 1.36, shoulder + .23, 1.48, s * .76, shoulder - 2.19, 1.48, .39, a.shirt);
+    }
+  }
+  if (apron) {
+    k.box(0, waist + .73, 1.52, 3.82, 4.19, .28, "#ede7d2");
+    k.box(0, waist + 3.49, 1.46, 2.99, 2.23, .25, "#f6efd9");
+    k.box(0, waist + 2.22, 1.71, 3.87, .34, .14, "#b3835c");
+  }
+  if (uniform) {
+    k.box(0, waist + .61, 0, 4.15, .54, 3.08, "#293544");
+    k.box(0, shoulder - 1.8, 1.51, .48, 3.58, .17, "#203540");
+    k.ball(1.15, shoulder - .98, 1.39, .38, .52, .11, brass);
+    for (const s of sides) k.box(1.97 * s, shoulder + .35, 0, 1.21, .22, 1.26, a.shirtShade);
+  }
+  if (!close) return;
+  const trim = uniform ? ivory : a.shirtShade;
+  for (const s of sides) {
+    k.beam(.93 * s, shoulder + .53, 1.21, .38 * s, shoulder - .45, 1.53, .42, trim);
+    if (apron) k.box(1.12 * s, shoulder - .42, 1.41, .28, 1.68, .21, ivory);
+    if (uniform) k.box(1.16 * s, shoulder - 1.84, 1.37, 1.1, .18, .17, a.shirtShade);
+    // Two creases where the tucked shirt gathers against the belt.
+    if (!apron) k.box(1.1 * s, waist + 1.33, 1.36, 1.41, .14, .09, a.shirtShade, 0, 0, s * .2);
+  }
+}
+
+// A movement cycle covers 32 map units on foot (42 running). Two strides per
+// cycle plant each shoe for eight units, then swing it through above ground.
+export function stepPose(phase, side, running, scale) {
+  const turn = (phase / Math.PI + (side > 0 ? 0 : .5)) % 1;
+  const half = (running ? 5.25 : 4) / scale;
+  if (turn < .5) return { z: half * (1 - 4 * turn), lift: 0 };
+  const progress = 2 * turn - 1;
+  return { z: -half * Math.cos(Math.PI * progress),
+    lift: (running ? 2.3 : 1.35) * Math.sin(Math.PI * progress) };
+}
+
+function leg(k, s, waist, shoe, trousers, lean, close, seated, prone) {
+  const x = s * 1.03;
+  const ankle = .79 + shoe.lift, z = shoe.z;
+  // Solve the knee from the ankle and hip. Fixed ankles let a waiting rider
+  // transfer weight without sliding across the sidewalk.
+  const rise = waist - ankle, distance = Math.hypot(rise, z);
+  const bend = Math.sqrt(Math.max(0, 4.36 ** 2 - distance ** 2 / 4)) / distance;
+  const kneeZ = seated ? 3.86 : z / 2 + rise * bend;
+  const knee = seated ? 4.6 : (waist + ankle) / 2 + z * bend;
+  k.beam(x, waist, 0, x - lean / 2, knee, kneeZ, 1.72, trousers);
+  k.beam(x - lean / 2, knee, kneeZ, x - lean, ankle, z, 1.46, trousers);
+  k.box(x - lean, .52 + shoe.lift, z + .56, 1.64, 1.05, 2.97, "#393331");
+  if (close) {
+    k.ball(x - lean / 2, knee, kneeZ, .86, .91, .83, trousers);
+    k.box(x - lean, .13 + shoe.lift, z + .56, 1.69, .25, 3, "#252828");
+  }
+  if (!seated && !prone) k.shade(x - lean, z + .47, 1.95, 2.7, .37 - .1 * shoe.lift, .09);
+}
+
+// A neutral pose from the same mesh and wardrobe, including for former residents.
+export function poseForPortrait(k, p) {
+  const person = { ...p, alive: true, mealOrder: null };
+  const motion = { x: 0, y: 0, pose: "idle", stationFacing: "south" };
+  figure(k, { motion: { [p.id]: motion } }, person, motion, 0, 0, 1, null, null, true);
+}
+
+function figure(k, state, p, m, x, z, time, room, ride, close) {
   const bike = m.vehicle === "bike", driver = m.vehicle === "car" || m.vehicle === "bus";
   const a = characterAppearance(p), c = crimeDirective(state, p);
   const moving = !ride && !hasArrived(state, p) && m.moved && !["confront", "aftermath"].includes(c?.encounter.phase);
@@ -30,7 +168,10 @@ function figure(k, state, p, m, x, z, time, room, ride) {
   const seated = onSofa || seats.has(pose),
     asleep = pose === "sleeping",
     prone = asleep || !p.alive || pose === "down";
-  const step = moving ? Math.sin(m.gaitPhase || 0) : 0;
+  const running = moving && travelMode(p) === "run";
+  const phase = (m.gaitPhase || 0) + (a.seed % 13) * Math.PI / 13;
+  const step = moving ? Math.cos(2 * phase) : 0;
+  const swing = 1.92 + (a.seed % 5) * .22 + (running ? .77 : 0);
   const chat = !moving && !prone && !ride && speakerFor(state, p.id);
   const partner = chat && state.motion[chat.partnerId];
   const mood = !ride && !prone && (reactionFor(state, p.id)?.mood || chat?.mood);
@@ -42,81 +183,51 @@ function figure(k, state, p, m, x, z, time, room, ride) {
   if (partner && !c?.weapon) {
     const point = toPixels(partner);
     angle = Math.atan2(point.x - x, point.y - z);
+  } else if (moving && m.targetX != null && m.targetY != null) {
+    const target = toPixels({ x: m.targetX, y: m.targetY });
+    if (Math.hypot(target.x - x, target.y - z) > .1) angle = Math.atan2(target.x - x, target.y - z);
   } else if (m.waitingBus) {
     const ticket = m.route?.[0];
     if (ticket) {
       const stop = toPixels(ticket);
-      angle = Math.atan2(stop.x - x, stop.y - z) + .25 * Math.sin(t * 1.5);
+      angle = Math.atan2(stop.x - x, stop.y - z);
     }
   }
-  const bounce = .55 * Math.abs(step) + (excited ? .6 * Math.abs(Math.sin(t * 7)) : 0);
-  const waist = (bike ? 10.45 : seated ? 5.1 : 8) + bounce;
-  const shoulder = waist + 5.3 - (scared ? .9 : sad ? .6 : 0);
-  const nod = chat ? Math.sin(t * (chat.speaking ? 7 : 4)) * .35 : 0;
-  const head = shoulder + 3.7 + nod + (sad ? -.55 : 0);
+  const lean = m.waitingBus ? .46 * Math.sin(t * 1.17) : 0;
+  const compression = (running ? 1.28 : .84) * step ** 2;
+  const waist = bike ? 10.45 : seated ? 5.1 : 9.34 - compression;
+  const shoulder = waist + 5.54 - (scared ? .57 : sad ? .38 : 0);
+  const nod = chat ? Math.sin(t * (chat.speaking ? 7 : 4)) * .2 : 0;
+  const head = shoulder + 3.08 + nod + (sad ? -.27 : 0);
   const floor = bike ? .54 : ride ? ride.rideHeight + 5 * (.92 - a.scale) : room ? 1.55 : 1.05;
   if (!ride) {
     k.at(x, floor, z);
-    k.shade(0, 0, 6, 5, .38, .1);
+    k.shade(0, 0, 5.2, 4.6, .28, .06);
   }
   if (prone) k.at(x, asleep ? 8 : 2, z + 9, 0, a.scale, -Math.PI / 2);
-  else k.at(x, floor, z, angle + (scared ? .065 * Math.sin(t * 24) : 0), a.scale);
-  k.box(0, waist + 2.5, 0, 4.9, 6, 3.4, a.shirt);
-  k.box(0, waist + 0.1, 0, 5, 1.2, 3.6, a.trousers);
-  k.cylinder(0, shoulder + 0.4, 0, 1, 1.4, 1.4, a.skin, 8);
-  k.ball(0, head, 0, 2.8, 3.1, 2.72, a.skin);
-  k.ball(0, head + 1.35, -0.32, 3, 2.18, 2.87, a.hair);
-  k.ball(0, head - 0.1, -1.65, 2.77, 2.85, 1.4, a.hair);
-  if (a.hairstyle === 3) k.ball(0, head + 1.3, -3, 1.8, 1.8, 1.7, a.hair);
-  if (a.hairstyle === 2) k.box(0, head - 1.5, -1.6, 5.65, 5.6, 2.6, a.hair);
-  if (a.role === "cook") {
-    k.cylinder(0, head + 3, 0, 2.9, 2.85, 2.4, "#fff7e5", 10);
-    k.ball(0, head + 4.1, 0, 3.6, 1.6, 3.6, "#fff7e5");
-  }
-  if (a.role === "police" || a.role === "driver") {
-    const cap = a.role === "driver" ? "#21665f" : "#253750";
-    k.cylinder(0, head + 2.6, 0, 3.1, 3, 1.6, cap, 10);
-    k.box(0, head + 2, 2.3, 5, 0.48, 3, "#253750");
-    k.box(1.4, shoulder - 1.5, 1.8, 0.94, 1.32, 0.35, "#f4cb53");
-    if (a.role === "driver") {
-      k.cylinder(0, head + 2.5, 0, 3.15, 3.15, .45, "#eeb858", 10);
-      k.box(0, waist + 3.6, 1.78, .9, 3.6, .3, "#183c42");
-    }
-  }
-  if (a.role === "server" || a.role === "cook") k.box(0, waist + 1, 1.84, 4.1, 5, 0.35, "#f9f5e5");
-  if (c?.masked) k.box(0, head - 1.1, 2.2, 4.4, 1.9, 0.8, "#25344a");
-  if (!prone && !c?.masked) {
-    const open = chat?.speaking ? .35 + .7 * Math.abs(Math.sin(t * 11)) : scared ? 1.1 : .31;
-    k.box(0, head - 1.45, 2.35, scared ? .9 : 1.3, open, .37, "#814339");
-  }
-  for (const s of [-1, 1]) {
-    const closed = prone || (t % 5.4 < .12);
-    k.box(s * 1.04, head - .13, 2.55, .5, closed ? .16 : scared ? 1 : .76, .28, "#302b2a");
-    if (a.glasses) k.box(s * 1.07, head, 2.64, 1.93, 1.36, .28, "#354856");
-    if (angry || sad) k.box(s, head + .66, 2.5, 1.45, .33, .42, a.hair, 0, 0, s * (sad ? -.3 : .4));
-    if ((happy || excited) && !c?.masked) k.box(s * .82, head - 1.23, 2.31, .57, .35, .35, "#814339", 0, 0, s * .52);
-    const stride = 3 * step * s;
+  else k.at(x + Math.cos(angle) * lean * a.scale, floor, z - Math.sin(angle) * lean * a.scale,
+    angle + (scared ? .036 * Math.sin(t * 18) : 0), a.scale);
+  clothing(k, a, waist, shoulder, close);
+  face(k, a, head, t, close, scared ? "scared" : mood, chat?.speaking, c?.masked, prone);
+  for (const s of sides) {
+    const stride = swing * step * s;
     if (bike) pedalLeg(k, s, m.gaitPhase || 0, waist, a.trousers);
     else {
-      const x = s * 1.27;
-      const kneeZ = seated ? 3.6 : stride * .55 + .2;
-      const footZ = seated ? 3.9 : stride;
-      const lift = seated ? .12 : Math.max(0, s * Math.cos(m.gaitPhase || 0) * Math.abs(step) * 1.8);
-      k.beam(x, waist, 0, x, 4.4 + lift, kneeZ, 2.05, a.trousers);
-      k.beam(x, 4.6 + lift, kneeZ, x, 1 + lift, footZ, 1.87, a.trousers);
-      k.box(x, .72 + lift, footZ + .46, 2.1, 1.48, 3.14, "#373335");
+      const shoe = moving ? stepPose(phase, s, running, a.scale) :
+        { z: seated ? 3.96 : s * ((a.seed % 3) + 1) * .18, lift: 0 };
+      leg(k, s, waist, shoe, a.trousers, lean, close, seated, prone);
     }
     const wave = Math.sin(t * 6 + s);
-    let handZ = -stride, handY = waist + .2 + Math.abs(step), handX = 2.95;
+    let handZ = .24 - stride, handY = waist - .52 + Math.abs(step) + (running ? 1.23 : 0), handX = 2.97;
     if (seated || ["serving", "cooking", "talking", "sweeping"].includes(pose) || p.mealOrder?.stage === "served") {
       handZ = 4.5 + wave * .45;
       handY = shoulder - 2.5 + wave * .54;
       if (pose === "eating") handY += 2 + 2 * wave;
     }
-    if (chat?.speaking || (happy && s === 1)) {
-      handX = 3.6 + 1.3 * Math.sin(t * 4 + s);
+    if (chat?.speaking || (!chat && happy && s === 1)) {
+      handX = 3.2 + .85 * Math.sin(t * 3 + s);
       handZ = 3.7 + wave;
-      handY = shoulder + (s > 0 ? .4 : -2) + 1.6 * wave;
+      handY = shoulder + (s > 0 ? -.54 : -2) + .95 * wave;
     }
     if (excited) {
       handX = 4.8 + .6 * wave; handY = shoulder + 4.6 + wave; handZ = 1;
@@ -140,11 +251,17 @@ function figure(k, state, p, m, x, z, time, room, ride) {
     if (bike || driver) {
       handX = bike ? 3.1 : 2.45; handY = bike ? 13 : 8.25; handZ = bike ? 4.55 : 4.45;
     }
-    const elbowY = (handY + shoulder) / 2 - 1;
-    const elbowX = s * (3.2 + (angry ? .8 : 0));
-    k.beam(s * 2.3, shoulder, 0, elbowX, elbowY, handZ * .28, 1.88, a.shirtShade);
-    k.beam(elbowX, elbowY, handZ * .28, s * handX, handY, handZ, 1.42, a.skin);
-    k.ball(s * handX, handY, handZ, .91, 1.06, .94, a.skin);
+    const elbowY = (handY + shoulder) / 2 - .64;
+    const elbowX = s * (3.01 + (angry ? .62 : 0));
+    const elbowZ = handZ * .42 - (running ? 1.34 : .5);
+    const sleeve = a.jacket ? a.shirtShade : a.shirt;
+    k.beam(s * 2.05, shoulder, 0, elbowX, elbowY, elbowZ, 1.44, sleeve);
+    k.beam(elbowX, elbowY, elbowZ, s * handX, handY, handZ, 1.06, a.jacket ? sleeve : a.skin);
+    k.ball(s * handX, handY, handZ, .62, .72, .64, a.skin);
+    if (close) {
+      k.ball(s * 1.95, shoulder - .28, 0, .98, .78, 1.09, sleeve);
+      k.ball(elbowX, elbowY + .17, elbowZ, .81, .54, .83, a.jacket ? a.shirt : a.shirtShade);
+    }
     if (c?.weapon && s === 1) k.box(3, handY + .65, handZ + 1, 1.3, 1.3, 4, "#293039");
   }
   if (p.mealOrder?.stage === "served") plate(k, 0, 11, 5);
@@ -202,7 +319,7 @@ function ducks(k, pond, time) {
     }
   }
 }
-export function drawLife(k, state, rooms, visible, square, ponds = []) {
+export function drawLife(k, state, rooms, visible, square, ponds = [], scale = 1) {
   const time = state.activitySeconds || 0,
     people = [];
   k.start();
@@ -219,11 +336,12 @@ export function drawLife(k, state, rooms, visible, square, ponds = []) {
     if (p.mealOrder?.stage === "ready") ready++;
     const { x, y: z } = toPixels(m);
     if (!visible(x, z, m.vehicle === "bus" ? 62 : 36)) continue;
+    const close = scale >= 2 || p.id === state.followId;
     if (m.vehicle && p.alive) {
       const seat = drawVehicle(k, m, x, z, characterAppearance(p));
       const drawRider = (rider, index) => {
         const motion = state.motion[rider.id], anchor = seat(index);
-        figure(k, state, rider, motion, anchor.x, anchor.z, time, null, anchor);
+        figure(k, state, rider, motion, anchor.x, anchor.z, time, null, anchor, close || rider.id === state.followId);
         people.push({ p: rider, m: motion, ...anchor });
       };
       drawRider(p, -1);
@@ -236,7 +354,7 @@ export function drawLife(k, state, rooms, visible, square, ponds = []) {
     }
     const room = rooms.find((r) => Math.abs(r.x - x) < r.w / 2 && Math.abs(r.z - z) < r.h / 2);
     if (room && !room.open) continue;
-    figure(k, state, p, m, x, z, time, room);
+    figure(k, state, p, m, x, z, time, room, null, close);
     people.push({ p, m, x, z });
     if (room?.b.type === "restaurant" && p.mealOrder?.stage === "eating") {
       const table = cafe.tables[Math.floor(p.mealOrder.seat / 2)];

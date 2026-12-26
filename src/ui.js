@@ -1,144 +1,158 @@
 import {
-  refitInspection,
-  zoomWorld,
-  resetCamera,
-  toggleLabels,
-  toggleInteriors,
-  focusBuilding,
-  stopFollowing,
-  cancelConstruction,
+  refitInspection, zoomWorld, resetCamera, toggleLabels, toggleInteriors,
+  focusBuilding, stopFollowing, cancelConstruction, returnView
 } from "./world.js";
+import { renderCatalog } from "./diorama/catalog.js";
+
+const $ = selector => document.querySelector(selector);
+const panels = {person:"Profile", building:"Building", residents:"Residents", town:"Town", build:"Build", journal:"Journal", settings:"Settings"};
+let previousFocus;
+
 export function openPanel(name) {
-  const drawer = document.querySelector("#drawer");
+  const drawer = $("#drawer");
+  if (drawer.hidden) previousFocus = document.activeElement;
   drawer.hidden = false;
-  document.querySelector(".time-jump").open = false;
-  document.querySelector(".map-options").open = false;
-  document.querySelectorAll("[data-content]").forEach((el) => (el.hidden = el.dataset.content !== name));
-  document.querySelectorAll("[data-panel]").forEach((el) => {
-    el.classList.toggle("active", el.dataset.panel === name);
-    el.setAttribute("aria-expanded", String(el.dataset.panel === name));
+  $(".time-jump").open = false;
+  $(".map-options").open = false;
+  document.querySelectorAll("[data-content]").forEach(el => el.hidden = el.dataset.content !== name);
+  const tool = ({ person:"residents", building:"town" })[name] ?? name;
+  document.querySelectorAll("[data-panel]").forEach(el => {
+    el.classList.toggle("active", el.dataset.panel === tool);
+    el.setAttribute("aria-expanded", String(el.dataset.panel === tool));
   });
-  document.querySelector("#drawerTitle").textContent = {
-    person: "Resident profile",
-    building: "Building profile",
-    residents: "Residents",
-    town: "Town almanac",
-    build: "Expand your town",
-    journal: "Town journal",
-    settings: "Settings",
-  }[name];
+  $("#drawerTitle").textContent = panels[name];
+  $("#backResidents").hidden = name !== "person";
   drawer.dataset.open = name;
+  if (name === "build") renderCatalog();
   drawer.scrollTop = 0;
+  $("#closeDrawer").focus({preventScroll:true});
+}
+
+export function exitCinema() {
+  document.body?.classList.remove("cinematic");
 }
 export function initUI(state) {
-  const drawer = document.querySelector("#drawer");
-  document.querySelectorAll("[data-panel]").forEach((button) =>
+  const drawer = $("#drawer"), jump = $(".time-jump"), layers = $(".map-options");
+  function close() {
+    if (drawer.hidden) return;
+    const refit = drawer.dataset.open === "building";
+    drawer.hidden = true;
+    if (refit) refitInspection();
+    document.querySelectorAll("[data-panel]").forEach(el => {
+      el.classList.remove("active");
+      el.setAttribute("aria-expanded","false");
+    });
+    if (previousFocus?.isConnected && previousFocus.getClientRects().length)
+      previousFocus.focus({preventScroll:true});
+    else $("#worldCanvas")?.focus();
+    previousFocus = null;
+  }
+  document.querySelectorAll("[data-panel]").forEach(button =>
     button.addEventListener("click", () => {
       cancelConstruction();
       if (!drawer.hidden && drawer.dataset.open === button.dataset.panel) close();
       else openPanel(button.dataset.panel);
-    }),
+    })
   );
-  function close() {
-    const refit = !drawer.hidden && drawer.dataset.open === "building";
-    drawer.hidden = true;
-    if (refit) refitInspection();
-    document.querySelectorAll("[data-panel]").forEach((el) => {
-      el.classList.remove("active");
-      el.setAttribute("aria-expanded", "false");
-    });
-  }
-  document.querySelector("#closeDrawer").addEventListener("click", close);
-  document.querySelector("#zoomIn").addEventListener("click", () => zoomWorld(1.2));
-  document.querySelector("#zoomOut").addEventListener("click", () => zoomWorld(1 / 1.2));
-  function returnToTown() {
+  $("#closeDrawer").addEventListener("click",close);
+  $("#backResidents").addEventListener("click",()=>openPanel("residents"));
+  $("#zoomIn").addEventListener("click",()=>zoomWorld(1.2));
+  $("#zoomOut").addEventListener("click",()=>zoomWorld(1/1.2));
+  function home() {
     close();
+    layers.open = false;
     resetCamera();
-    document.querySelector(".map-options").open = false;
-    document.querySelector("#worldCanvas")?.focus();
+    $("#worldCanvas")?.focus();
   }
-  document.querySelector("#resetCamera").addEventListener("click", returnToTown);
-  document.querySelector("#backToTown").addEventListener("click", returnToTown);
-  document
-    .querySelector("#toggleLabels")
-    .addEventListener("click", (e) => e.currentTarget.setAttribute("aria-pressed", String(toggleLabels())));
-  document
-    .querySelector("#toggleInteriors")
-    .addEventListener("click", (e) =>
-      e.currentTarget.setAttribute("aria-pressed", String(toggleInteriors())),
-    );
-  document.querySelectorAll("[data-visit]").forEach((button) =>
-    button.addEventListener("click", () => {
+  $("#resetCamera").addEventListener("click",home);
+  $("#backToTown").addEventListener("click",home);
+  $("#returnView").addEventListener("click",()=>{ close(); returnView(); });
+  $("#toggleLabels").addEventListener("click", e=>e.currentTarget.setAttribute("aria-pressed", String(toggleLabels())));
+  $("#toggleInteriors").addEventListener("click", e=>e.currentTarget.setAttribute("aria-pressed",String(toggleInteriors())));
+  document.querySelectorAll("[data-visit]").forEach(button =>
+    button.addEventListener("click",()=>{
       cancelConstruction();
       close();
-      document.querySelector(".map-options").open = false;
+      layers.open = false;
       focusBuilding(button.dataset.visit);
-    }),
+    })
   );
-  document.querySelector("#stopFollowing").addEventListener("click", stopFollowing);
-  const jump = document.querySelector(".time-jump"),
-    layers = document.querySelector(".map-options");
-  document.addEventListener("pointerdown", (e) => {
+  $("#stopFollowing").addEventListener("click",stopFollowing);
+  document.addEventListener("pointerdown",e=>{
     if (!jump.contains(e.target)) jump.open = false;
     if (!layers.contains(e.target)) layers.open = false;
   });
-  document.querySelectorAll(".jump-menu button").forEach((button) =>
-    button.addEventListener("click", () => {
-      jump.open = false;
-    }),
-  );
-  layers.addEventListener("toggle", () => {
-    if (layers.open) close();
-  });
-  const speed = document.querySelector("#speedSelect");
-  document.querySelectorAll("[data-speed]").forEach((button) => {
-    button.addEventListener("click", () => {
+  document.querySelectorAll(".jump-menu button").forEach(button=>button.addEventListener("click",()=>{
+    jump.open = false;
+    jump.querySelector("summary").focus();
+  }));
+  layers.addEventListener("toggle",()=>{if(layers.open) { close(); jump.open=false; }});
+  jump.addEventListener("toggle",()=>{if(jump.open) layers.open=false;});
+  const speed = $("#speedSelect");
+  document.querySelectorAll("[data-speed]").forEach(button=>{
+    button.addEventListener("click",()=>{
       speed.value = button.dataset.speed;
       speed.dispatchEvent(new Event("change"));
-      if (!state.running) document.querySelector("#toggleRun").click();
+      if (!state.running) $("#toggleRun").click();
       update();
     });
   });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      document.querySelector(".map-options").open = false;
-      jump.open = false;
-      cancelConstruction();
-      close();
-      stopFollowing();
-    }
-    if (
-      e.target.closest("input,select,textarea") ||
-      !document.querySelector("#eventModal").hidden ||
-      !document.querySelector("#friendModal").hidden
-    )
+  function cinema(on) {
+    if (state.buildMode) return;
+    close();
+    layers.open = jump.open = false;
+    state.cinematic = on;
+    document.body?.classList.toggle("cinematic",on);
+    $("#worldCanvas")?.focus();
+  }
+  $("#cinematic").addEventListener("click",()=>cinema(true));
+  document.addEventListener("keydown",e=>{
+    const modal = !$("#eventModal").hidden ? $("#eventModal") : !$("#friendModal").hidden ? $("#friendModal") : null;
+    if (modal) {
+      if (e.key==="Tab") {
+        const buttons = [...modal.querySelectorAll("button:enabled")];
+        if (!buttons.length) return e.preventDefault();
+        if (e.shiftKey && document.activeElement===buttons[0] || !e.shiftKey && document.activeElement===buttons.at(-1)) {
+          e.preventDefault();
+          buttons[e.shiftKey ? buttons.length-1 : 0].focus();
+        }
+      }
       return;
-    if (e.key === "Home" && !state.buildMode) {
-      e.preventDefault();
-      returnToTown();
+    }
+    if (e.key==="Escape") {
+      if (state.cinematic) cinema(false);
+      else if (layers.open || jump.open) {
+        const menu = layers.open ? layers : jump;
+        menu.open = false;
+        menu.querySelector("summary").focus();
+      } else if (!$("#newTownConfirm").hidden) $("#cancelNewTown").click();
+      else if (state.buildMode) cancelConstruction();
+      else if (!drawer.hidden) close();
+      else stopFollowing();
       return;
     }
-    if (e.target.closest("button,summary")) return;
-    if (e.code === "Space") {
+    if (e.target.closest("input,select,textarea") || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.code==="KeyC" && !e.repeat) cinema(!state.cinematic);
+    if (e.key==="Home" && !state.buildMode && !drawer.contains(e.target)) {
       e.preventDefault();
-      document.querySelector("#toggleRun").click();
+      home();
+    }
+    if (e.code==="Space" && !e.target.closest("button,summary") && !e.repeat) {
+      e.preventDefault();
+      $("#toggleRun").click();
     }
   });
   function update() {
-    const toggle = document.querySelector("#toggleRun");
+    const toggle = $("#toggleRun");
     toggle.dataset.paused = String(!state.running);
     toggle.title = state.running ? "Pause (Space)" : "Resume (Space)";
-    document.querySelector("#runStatus").textContent = state.running ? "Town is alive" : "Time is paused";
-    document.querySelectorAll("[data-speed]").forEach((button) => {
-      button.setAttribute(
-        "aria-pressed",
-        String(state.running && Number(button.dataset.speed) === state.speed),
-      );
-    });
+    toggle.setAttribute("aria-label",state.running ? "Pause" : "Resume");
+    $("#runStatus").textContent = state.running ? "Running" : "Paused";
+    $("#currentSpeed").textContent = state.speed + "×";
+    document.querySelectorAll("[data-speed]").forEach(button=>
+      button.setAttribute("aria-pressed",String(Number(button.dataset.speed)===state.speed)));
   }
-  speed.addEventListener("change", () => queueMicrotask(update));
-  new MutationObserver(update).observe(document.querySelector("#toggleRun"), {
-    childList: true,
-  });
+  speed.addEventListener("change",()=>queueMicrotask(update));
+  new MutationObserver(update).observe($("#toggleRun"),{childList:true});
   update();
 }

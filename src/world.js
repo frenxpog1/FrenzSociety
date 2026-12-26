@@ -69,12 +69,54 @@ let facade = false,
 
 // Interpolate the camera in ground coordinates so a zoom never arcs away
 // from the intended lot. Direct input immediately takes control.
-function frame() {
+export function cameraFrame() {
   return { ...atScreen(width / 2, height / 2), zoom: camera.zoom };
+}
+// A single bookmark survives Show → Follow → Profile and manual panning.
+// It belongs to this map view only and is deliberately absent from save data.
+let bookmark = null;
+function rememberView() {
+  if (bookmark || !canvas) return;
+  bookmark = { ...cameraFrame(), focusedBuilding, facade, interiors };
+  document.querySelector("#returnView").hidden = false;
+}
+export function returnView() {
+  if (!bookmark) return;
+  const view = bookmark;
+  stopFollowing();
+  clearFocus();
+  ({ focusedBuilding, facade, interiors } = view);
+  document.querySelector("#toggleInteriors").setAttribute("aria-pressed", String(interiors));
+  camera.zoom = view.zoom;
+  scale = baseScale() * view.zoom;
+  center(view.x, view.y);
+  bookmark = null;
+  document.querySelector("#returnView").hidden = true;
+  canvas.focus();
+}
+export function frameIncident(incident) {
+  if (!canvas || !incident) return;
+  rememberView();
+  const from = cameraFrame();
+  stopFollowing();
+  clearFocus();
+  camera.zoom = clamp((scene ? 2.25 : 1.35) / baseScale(), 1, 8);
+  scale = baseScale() * camera.zoom;
+  const point = toPixels(incident);
+  center(point.x, point.y);
+  constrain();
+  glide(from);
+  canvas.focus();
+}
+export function incidentPoint(c) {
+  const point = toPixels(c);
+  const q = screen(point.x, point.y, 25);
+  if (!scene) q.y -= 36 * scale;
+  return { x:q.x, y:q.y, width, height };
 }
 function glide(from) {
   if (!scene || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-  const to = frame();
+  const to = cameraFrame();
   flight = { from, to, start: performance.now() };
 }
 function fly(now) {
@@ -211,6 +253,8 @@ export function zoomWorld(delta, x = width / 2, y = height / 2) {
   constrain();
 }
 export function resetCamera() {
+  bookmark = null;
+  document.querySelector("#returnView").hidden = true;
   stopFollowing();
   clearFocus();
   camera.x = camera.y = 0;
@@ -275,6 +319,7 @@ function updateConstructionUI() {
 }
 export function followResident(id) {
   if (!state?.people.some((p) => p.id === id && p.alive)) return;
+  rememberView();
   state.followId = id;
   clearFocus();
   if (!scene) interiors = true;
@@ -305,7 +350,7 @@ export function refitInspection() {
   if (scene && focusedBuilding) focusBuilding(focusedBuilding, facade);
 }
 export function focusBuilding(id, outside = false, animate = true) {
-  const from = frame();
+  const from = cameraFrame();
   stopFollowing();
   const b = buildings.find((b) => b.id === id);
   if (!b || !canvas) return;
@@ -396,7 +441,7 @@ export function mountWorld(container, currentState, onSelect, handlers = {}) {
   drawMini = miniMap((x, y) => {
     stopFollowing();
     clearFocus();
-    const from = frame();
+    const from = cameraFrame();
     if (camera.zoom < 0.76) {
       camera.zoom = 1;
       scale = baseScale();
@@ -531,6 +576,11 @@ export function mountWorld(container, currentState, onSelect, handlers = {}) {
         drag = null;
         return;
       }
+      if (state.cinematic) {
+        actions.exitCinema?.();
+        drag = null;
+        return;
+      }
       const closest = pickResident(p);
       if (closest) select(closest.id);
       else {
@@ -659,10 +709,19 @@ export function drawWorld(frameAt) {
     if (!person || !m) stopFollowing();
     else {
       const dest = offset((m.x * W) / 100, (m.y * H) / 100, 10);
-      const dx = -dest.x * scale - camera.x,
-        dy = -dest.y * scale - camera.y;
+      const drawer = document.querySelector("#drawer");
+      const sheet = width <= 540 || (width <= 700 && height > 540);
+      const bounds = !drawer.hidden && !state.cinematic ? drawer.getBoundingClientRect() : null;
+      const dx = -dest.x * scale - camera.x - (!sheet && bounds ? bounds.width / 2 : 0),
+        dy = -dest.y * scale - camera.y - (sheet && bounds ? bounds.height / 2 - 25 : 0);
+      const snap = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (snap) {
+        camera.x += dx;
+        camera.y += dy;
+      } else {
       camera.x += Math.abs(dx) < 0.05 ? dx : dx * 0.2;
       camera.y += Math.abs(dy) < 0.05 ? dy : dy * 0.2;
+      }
       constrain();
     }
   }
@@ -692,7 +751,8 @@ export function drawWorld(frameAt) {
       visible,
     };
     visiblePeople = scene.render(view);
-    anchors = drawOverlay(ctx, {
+    if (state.cinematic) ctx.clearRect(0, 0, width, height);
+    anchors = state.cinematic ? [] : drawOverlay(ctx, {
       ...view,
       frameAt,
       people: visiblePeople,
@@ -703,7 +763,7 @@ export function drawWorld(frameAt) {
     });
   } else drawFlat(frameAt);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  bubbleHits = storyBubbles(ctx, state, visiblePeople, screen, width, height, scale, !scene);
+  bubbleHits = state.cinematic ? [] : storyBubbles(ctx, state, visiblePeople, screen, width, height, scale, !scene);
   refreshUI(frameAt, dpr);
 }
 function drawFlat(frameAt) {
@@ -733,9 +793,9 @@ function drawFlat(frameAt) {
   ctx.drawImage(sceneryCache, 0, 0, W, H);
   const focused = buildings.find((b) => b.id === focusedBuilding);
   if (focused) building(focused);
-  buildingLabels();
+  if (!state.cinematic) buildingLabels();
   const followedMotion = state.motion[state.followId];
-  if (followedMotion?.route?.length) {
+  if (!state.cinematic && followedMotion?.route?.length) {
     ctx.save();
     ctx.setLineDash([5 / scale, 5 / scale]);
     ctx.strokeStyle = "#537c7999";
@@ -919,7 +979,7 @@ function refreshUI(frameAt, dpr) {
     if (person) {
       const name = document.querySelector("#followName"),
         action = document.querySelector("#followAction");
-      name.textContent = person.name;
+      if (name.textContent !== person.name) name.textContent = person.name;
       const activity = residentActivity(state,person);
       if (action.textContent!==activity) action.textContent=activity;
       const feeling = document.querySelector("#followFeeling");
@@ -943,11 +1003,16 @@ function refreshUI(frameAt, dpr) {
       const progress = document.querySelector("#followProgress");
       progress.hidden = !duration;
       progress.value = duration ? Math.min(1, order.elapsed / duration) : 0;
-      document.querySelector("#followNeeds").textContent =
-        `Hunger ${Math.round(person.hunger)}% · Energy ${Math.round(person.energy)}% · Happiness ${Math.round(person.happiness)}%`;
+      const needs = `Hunger ${Math.round(person.hunger)}% · Energy ${Math.round(person.energy)}% · Happiness ${Math.round(person.happiness)}%`;
+      const text = document.querySelector("#followNeeds");
+      if (text.textContent !== needs) text.textContent = needs;
     }
   }
   actions.refreshStories?.(frameAt);
+  const minutes = Math.min(59, Math.floor((state.hourProgress || 0) * 60 / 28000));
+  const clock = document.querySelector("#timeLabel");
+  const now = String(state.hour).padStart(2,"0") + ":" + String(minutes).padStart(2,"0");
+  if (clock.textContent !== now) clock.textContent = now;
   const liveActivity = document.querySelector("#liveActivity");
   const selectedPerson = state.people.find((p) => p.id === state.selectedId);
   if (liveActivity && selectedPerson) {

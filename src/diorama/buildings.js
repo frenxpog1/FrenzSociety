@@ -8,9 +8,9 @@ const cream = "#fff1d0",
 const brass = "#f3b958",
   brassDark = "#af6d31",
   glazing = "#507988";
-const clay = ["#c95839", "#9e412f", "#ef8654"];
-const slate = ["#48617a", "#38485f", "#728e9d"];
-const copper = ["#478981", "#326763", "#75b2a0"];
+const clay = ["#b26046", "#914b39", "#c57c5b"];
+const slate = ["#495968", "#3b4c5d", "#677e8b"];
+const copper = ["#48796f", "#345d59", "#699585"];
 const wine = ["#944444", "#693643", "#c36349"];
 const spruce = ["#366057", "#264b48", "#689379"];
 const sides = [-1, 1];
@@ -52,9 +52,14 @@ function details(k) {
             width - 1,
             0.85,
             0.95,
-            j % 3 === 0 ? tile[2] : tile[1],
+            tile[1],
             pitch * s,
           );
+          // Short, sun-bleached replacement tiles in alternating courses.
+          if (!small && s > 0 && j % 2) {
+            const u = (Math.sin(31 * j + x + width) * 0.42) * width;
+            local(u, edge * t, top - drop * t + finish * 0.76, 7 + (j % 5), 0.48, 2, tile[2], pitch);
+          }
         }
       }
     }
@@ -125,7 +130,7 @@ function details(k) {
 
   function plaque(x, y, z, w, h, text, bg = iron, fg = cream) {
     k.box(x, y, z, w + 2, h + 2, 2, brass);
-    k.sign(x, y, z + 1.1, w, h, text, bg, fg);
+    k.sign(x, y, z + 1.1, w, h, text, bg, fg, 0, true);
   }
 
   function parapet(x, y, z, w, d, color, interior = "#718384") {
@@ -170,8 +175,8 @@ function cottage(k, b, part, index) {
   const shutters =
     { willow: "#507867", terracotta: "#a34d36", coastal: "#51779a" }[b.interiorStyle] || accent;
   const gableSide = index % 2 === 0 ? -1 : 1;
-  const height = [39, 44, 37, 41][index % 4];
-  const rise = [28, 24, 32][index % 3];
+  const height = [36, 45, 38, 41][index % 4];
+  const rise = [31, 19, 25][index % 3];
   const bay = gableSide * 32;
   const other = -bay;
   const chalet = index % 4 === 2;
@@ -378,8 +383,8 @@ function church(k, part) {
 
 function cafe(k, part) {
   const { roof, windowPane, entry, chimney, flowers, topiary, plaque } = part;
-  const render = "#ecc487",
-    stripe = "#e4563c";
+  const render = "#e2bc89",
+    stripe = "#a34333";
   // Leave a deep terrace in front of the dining room.
   k.box(0, 1.2, 51, 227, 2.4, 52, stone);
   for (let i = -7; i <= 7; i++) k.box(i * 15, 2.4, 51, 14.5, 0.7, 51, "#ecd6b1");
@@ -389,7 +394,24 @@ function cafe(k, part) {
   roof(0, 50, -19, 216, 32, 96, render, clay);
   chimney(-86, 93, -28);
   chimney(86, 93, -28);
-  for (const z of [-48, -19, 10]) windowPane(108, 23, z, 21, 22, spruce[1], true);
+  for (const z of [-19, 10]) windowPane(108, 23, z, 21, 22, spruce[1], true);
+  // Kitchen delivery door on the east wall, with one open produce crate.
+  // Both stay on the existing plinth, away from the public entrance.
+  k.box(109, 15, -48, 3, 28, 19, stone);
+  k.box(110.5, 14, -48, 1.5, 25, 16, spruce[1]);
+  k.glass(111.5, 20, -48, 0.6, 8, 12, glazing);
+  k.box(112, 12, -42, 1.3, 1, 2.5, brass);
+  k.box(113, 30, -48, 12, 1.7, 24, spruce[0], 0, 0, -0.14);
+  for (const y of [3, 5, 7]) {
+    for (const side of sides) {
+      k.box(114, y, -33 + side * 5, 8, 1.5, 0.55, oak);
+      k.box(114 + side * 4, y, -33, 0.55, 1.5, 10, "#ba8350");
+    }
+  }
+  for (const side of sides)
+    for (let i = -1; i <= 1; i++) {
+      k.ball(114 + side * 1.8, 7.2, -33 + i * 3, 1.7, 1.6, 1.7, i === 0 ? "#cc8539" : "#ae4632");
+    }
   for (const s of sides) {
     for (const u of [37, 62, 87]) windowPane(s * u, 23, 29, 21, 22, spruce[1]);
     for (let i = 0; i < 13; i++) {
@@ -411,15 +433,23 @@ function cafe(k, part) {
         k.box(x + 13 * side, 6, z, 6, 7, 8, oak);
         k.box(x + 16 * side, 13, z, 1, 9, 8, oak);
       }
-      k.cylinder(x, 22, z, 0.8, 0.8, 20, oak, 8);
-      k.cylinder(x, 32, z, 3, 18, 7, u === 37 ? "#f2b246" : spruce[0], 10);
-      k.cylinder(x, 29, z, 18.4, 18.4, 1.8, cream, 10);
-      k.ball(x, 36, z, 1.3, 1.3, 1.3, brass);
+      if (u === 85) {
+        k.cylinder(x, 22, z, 0.8, 0.8, 20, oak, 8);
+        k.cylinder(x, 32, z, 3, 18, 7, spruce[0], 10);
+        k.cylinder(x, 29, z, 18.4, 18.4, 1.8, cream, 10);
+        k.ball(x, 36, z, 1.3, 1.3, 1.3, brass);
+      } else {
+        // A shallow saucer, espresso cup and spoon at the inner tables.
+        k.cylinder(x + s * 5, 14.1, z, 2.2, 2.2, 0.4, stone);
+        k.cylinder(x + s * 5, 15.2, z, 1.5, 1, 2, cream);
+        k.cylinder(x + s * 5, 16.2, z, 1.2, 1.2, 0.15, oak);
+        k.box(x + s * 5, 14, z + 3.2, 4.4, 0.3, 0.6, iron, 0.16);
+      }
     }
     topiary(s * 107, 2, 65);
   }
   entry(29, spruce[1]);
-  plaque(0, 43, 34, 63, 12, "WILLOW CAFÉ", spruce[1]);
+  plaque(0, 43, 34, 65, 13, "WILLOW CAFÉ", spruce[1]);
   k.box(0, 31, 36, 36, 3, 17, spruce[0], 0, 0.2);
   for (const s of sides) k.box(s * 16, 16, 42, 2.7, 28, 2.7, spruce[1]);
   k.box(11, 10, 70, 11, 15, 2, oak, 0, 0.15);
@@ -647,7 +677,11 @@ export function buildExterior(kit, b) {
   kit.box(0, 0.7, 0, w + 4, 1.4, d + 4, stone);
   switch (b.type) {
     case "home":
-      return cottage(kit, b, part, lot);
+      // Front steps meet the same path, whatever the depth of the porch.
+      kit.at(0, 0, (lot % 5) * 1.8 - 4);
+      cottage(kit, b, part, lot);
+      kit.resetOrigin();
+      return;
     case "school":
       return school(kit, part);
     case "church":

@@ -1,3 +1,5 @@
+import { incidentUI } from "./incident-ui.js";
+import { highlights } from "./ledger.js";
 import { drawPortrait } from './characters.js';
 import { reactionFor } from './moments.js';
 import { speakerFor, feelings } from './dialogue.js';
@@ -31,10 +33,12 @@ export function initStories(state, selectPerson, notify) {
   const find = id => state.people.find(p=>p.id===id);
   const driver = () => state.people.find(p=>p.alive && p.job?.title==='Bus Driver');
   const byId = id => state.moments.find(m=>m.id===id);
-  let last, current, until, hiddenAt, priority = 0, lastCheck = -Infinity;
+  const incidents = incidentUI(state,selectPerson);
+  let lastLog, last, current, until, hiddenAt, priority = 0, lastCheck = -Infinity;
   let dirty = true, inJournal = false, riderKey = '';
   let backlog = [];
   function reset() {
+    incidents.reset();
     last = state.moments[0];
     list.replaceChildren();
     current = hiddenAt = null;
@@ -44,7 +48,7 @@ export function initStories(state, selectPerson, notify) {
     popup.hidden = true;
     riderKey = '';
     filter.value = 'all';
-    const active = state.moments.find(m=>!m.read && live(m));
+    const active = state.moments.find(m=>!m.read && m.outcome!=="threat" && live(m));
     if (active) backlog.push(active);
     el('pauseForStories').checked = !!state.pauseForStories;
     el('busRiders').replaceChildren();
@@ -149,19 +153,24 @@ export function initStories(state, selectPerson, notify) {
   // Reuse existing cards so expanding a transcript or reading an older page
   // is undisturbed when a new entry arrives.
   function refreshList() {
-    const entries = state.moments.filter(m=>!filter.value || filter.value==='all' ||
+    const entries = highlights(state).filter(m=>!filter.value || filter.value==='all' ||
       (filter.value==='unread' ? !m.read : m.kind===filter.value));
     const kept = new Map(Array.from(list.children).map(n=>[n.dataset.story,n]));
     const rows = entries.map(m=>{
       const node = kept.get(m.id);
-      const key = [m.title,m.read,m.personId,m.otherId,m.officerId,...[m.personId,m.otherId,m.officerId].map(id=>find(id)?.alive)].join('/');
+      const key = [m.title,m.detail,m.read,m.personId,m.otherId,m.officerId,...[m.personId,m.otherId,m.officerId].map(id=>find(id)?.alive)].join('/');
       if (node?.dataset.key===key) return node;
       const card = renderStory(m);
       card.dataset.key = key;
       if (node?.querySelector('details')?.open && card.querySelector('details')) card.querySelector('details').open = true;
       return card;
     });
-    if (rows.length) list.replaceChildren(...rows);
+    if (rows.length) {
+      const focused = document.activeElement;
+      const inList = focused && list.contains(focused);
+      list.replaceChildren(...rows);
+      if (inList && focused.isConnected) focused.focus({preventScroll:true});
+    }
     else {
       list.replaceChildren();
       part(list,'p',filter.value==='unread' ? 'You’re all caught up.' :
@@ -185,7 +194,8 @@ export function initStories(state, selectPerson, notify) {
   }
   const importance = m => m.kind==='crime' ? 5 : m.urgent ? 4 : m.kind==='casino' ? 3 :
     m.kind==='ride' && m.vehicle!=='passenger' ? 1 : 2;
-  function updateFeed(now) {
+  function updateFeed(now, activeCase) {
+    if (lastLog !== state.eventLog[0]) { dirty = true; lastLog = state.eventLog[0]; }
     if (last !== state.moments[0]) {
       const idx = state.moments.indexOf(last);
       const fresh = state.moments.slice(0,idx<0 ? 60 : idx);
@@ -196,12 +206,12 @@ export function initStories(state, selectPerson, notify) {
       const pause = state.pauseForStories && state.running && fresh.some(m=>
         m.kind==='casino' || m.outcome==='threat');
       if (pause) el('toggleRun').click();
-      backlog = [...fresh,...backlog].sort((a,b)=>importance(b)-importance(a)).slice(0,5);
+      backlog = [...fresh,...backlog].filter(m=>m.outcome!=='threat' && (m.kind!=='ride' || m.lines?.length)).sort((a,b)=>importance(b)-importance(a)).slice(0,5);
       if (pause) backlog.sort((a,b)=>Number(live(b))-Number(live(a)));
-      if (current && (pause || importance(backlog[0])>priority ||
+      if (current && backlog.length && (pause || importance(backlog[0])>priority ||
           (backlog[0].kind==='crime' && current.kind==='crime'))) dismiss();
     }
-    const obscured = !!state.buildMode || !drawer.hidden || !el('eventModal').hidden || !el('friendModal').hidden;
+    const obscured = activeCase || !!state.cinematic || !!state.followId || !!state.buildMode || !drawer.hidden || !el('eventModal').hidden || !el('friendModal').hidden;
     if (obscured || !state.running) hiddenAt ??= now;
     else if (hiddenAt != null) {
       until += now-hiddenAt;
@@ -227,10 +237,8 @@ export function initStories(state, selectPerson, notify) {
       const active = live(m);
       const speaking = state.activeChat?.id===m.id && active && speakerFor(state,m.personId);
       const line = speaking ? m.lines[speaking.index] : null;
-      const actor = find(m.personId);
-      if (m.kind==='crime' && m.outcome==='threat' && active && actor)
-        set(el('pulseTitle'),actor.name+' is being robbed');
-      else set(el('pulseTitle'),speaking ? m.title.replace(/ chatted$/, ' are talking').replace(/ argued$/,' are arguing') : m.title);
+
+      set(el('pulseTitle'),speaking ? m.title.replace(/ chatted$/, ' are talking').replace(/ argued$/,' are arguing') : m.title);
       set(el('pulseLine'),line ? line.speaker+'  “'+line.text+'”' : m.line ? '“'+m.line+'”' : m.detail);
       set(el('pulseAction'),active ? 'Watch' : 'Read');
       if (line && pulse.dataset.speaker!==line.speaker) {
@@ -241,7 +249,7 @@ export function initStories(state, selectPerson, notify) {
     }
     const journal = !drawer.hidden && drawer.dataset.open==='journal';
     if (dirty || journal !== inJournal) {
-      const unread = state.moments.filter(m=>!m.read).length;
+      const unread = state.moments.filter(m=>!m.read && m.outcome!=='threat').length;
       badge.hidden = !unread;
       set(badge,String(unread));
       badge.setAttribute('aria-label',unread+' unread highlights');
@@ -252,13 +260,14 @@ export function initStories(state, selectPerson, notify) {
     }
   }
   function update(now) {
+    const activeCase = incidents.update();
     if (now - lastCheck < 100 && now >= lastCheck && state.moments[0] === last && !dirty) return;
     lastCheck = now;
-    updateFeed(now);
+    updateFeed(now, activeCase);
     const bus = driver();
     const route = el('routeCard');
     route.hidden = !bus;
-    if (bus) set(route,'Town bus  ·  '+bus.name+'  ·  '+(state.motion[bus.id]?.vehicle==='bus' ? 'Follow route →' : '06:00–18:00 →'));
+    if (bus) set(route,'Follow '+bus.name+' · Town bus');
     const followingBus = bus && state.followId===bus.id && state.motion[bus.id]?.vehicle==='bus';
     const riders = followingBus ? state.people.filter(p=>p.alive && state.motion[p.id]?.vehicle==='passenger') : [];
     const key = riders.map(p=>p.id).join(',');
@@ -273,8 +282,6 @@ export function initStories(state, selectPerson, notify) {
       const mood = reactionFor(state,state.selectedId)?.mood || speakerFor(state,state.selectedId)?.mood;
       const row = el('liveMoodRow');
       if (person && row && row.dataset.mood !== (mood || '')) {
-        const portrait = document.querySelector('.profile-portrait');
-        if (portrait) drawPortrait(portrait,person,mood);
         row.dataset.mood = mood || '';
         row.hidden = !mood;
         set(el('liveMood'),feelings[mood] || '');

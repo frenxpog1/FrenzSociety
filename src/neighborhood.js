@@ -2,7 +2,7 @@ import { BUS_STOPS } from './transit.js';
 import { buildings, busJob } from './constants.js';
 import { encounterFor, nearbyVictim, stageRobbery } from './crime.js';
 import { recordMoment } from './moments.js';
-import { LINE_SECONDS, speakerFor } from './dialogue.js';
+import { boardingLines, LINE_SECONDS, saveTranscript, speakerFor } from './dialogue.js';
 
 // Older towns can staff the new route from an open job seeker or a duplicate
 // position. Preserve unique staff, active encounters, shifts in progress and meals.
@@ -73,16 +73,15 @@ export function noteRides(state) {
     const seenToday = state.moments?.some(m => m.day === state.day && m.vehicle === mode);
     if (seenToday && (mode !== 'passenger' || state.moments.some(m => m.hour === state.hour && m.day === state.day && m.vehicle === mode))) continue;
     const stop = BUS_STOPS[state.motion[p.id].route?.[0]?.exit];
-    const chat = mode === 'passenger' && driver && stop && !state.activeChat;
+    const lines = mode === 'passenger' && driver && stop && !state.activeChat &&
+      boardingLines(state, p, driver, stop);
     const entry = recordMoment(state, {
       kind:'ride', personId:p.id, vehicle:mode, placeId:p.locationId, title:trip[0], detail:trip[1],
       otherId:mode === 'passenger' ? driver?.id : undefined,
-      ...(chat ? {mood:'happy', lines:[
-        {speaker:p.name, text:stop.name + ', please!'},
-        {speaker:driver.name, text:'Hi, ' + p.name + '! Take a seat.'},
-      ]} : {}),
+      ...(lines ? {mood:'happy', lines} : {}),
     });
-    if (chat) {
+    if (lines) {
+      saveTranscript(state, p, driver, lines);
       state.activeChat = {...entry, startedAt:state.activitySeconds};
       state.nextConversationAt = state.activitySeconds + 2*LINE_SECONDS + 2;
     }

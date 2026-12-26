@@ -1,5 +1,5 @@
 import { initStories } from './stories.js';
-import { advanceDialogue, LINE_SECONDS } from './dialogue.js';
+import { advanceDialogue, LINE_SECONDS, saveTranscript } from './dialogue.js';
 import { recordMoment, reactionFor } from './moments.js';
 import { staffRoute } from './neighborhood.js';
 import { initialBusMotion } from './transit.js';
@@ -23,7 +23,7 @@ import { state, initializeElements } from './state.js';
 import { createPeople, getPerson, createChild } from './people.js';
 import { getRelationshipEntries } from './relationships.js';
 import { updatePerson, getBuilding, buildingOccupancy, isWorkHour } from './simulation.js';
-import { shouldArgue, updateRelationship, chooseConversationTopic, conversationLinesForTopic } from './interactions.js';
+import { shouldArgue, updateRelationship, conversationFor } from './interactions.js';
 import { renderStats, renderMap, renderPeopleList, renderDetails, renderConversations, renderLog, buildRelationshipRow } from './render.js';
 import { animatePeople } from './animation.js';
 
@@ -62,19 +62,16 @@ function restoreTown(snapshot,message){
 
 
 // Event logging
-function addLog(message) {
+function addLog(message, incidentId) {
   const stamp = `Day ${state.day}, ${formatHour(state.hour)}`;
-  state.eventLog.unshift({ stamp, message });
+  state.eventLog.unshift({ stamp, message, incidentId });
   state.eventLog = state.eventLog.slice(0, 40);
 }
 
 // Conversation management
-function addConversation(personA, personB, place, conversation, argued, skipped) {
-  const { lines, topic } = conversation;
-  const stamp = `Day ${state.day}, ${formatHour(state.hour)}`;
-  const people = `${personA.name} and ${personB.name}`;
-  state.conversations.unshift({stamp, people, lines});
-  state.conversations.length = Math.min(30, state.conversations.length);
+function addConversation(place, conversation, argued, skipped) {
+  const { lines, topic, first: personA, second: personB } = conversation;
+  const people = saveTranscript(state, personA, personB, lines);
   const entry = recordMoment(state, {
     kind: 'chat', personId: personA.id, otherId: personB.id, placeId: place.id,
     title: people + (argued ? ' argued' : ' chatted'),
@@ -84,19 +81,13 @@ function addConversation(personA, personB, place, conversation, argued, skipped)
   });
   if (!skipped) {
     state.activeChat = {...entry, startedAt:state.activitySeconds};
-    state.nextConversationAt = state.activitySeconds + lines.length * LINE_SECONDS + 4;
+    state.nextConversationAt = state.activitySeconds + 4 * LINE_SECONDS + 4;
   }
 }
 
 function rememberTopic(personId, topic) {
   const recent = state.recentTopics[personId] ?? [];
   state.recentTopics[personId] = [topic, ...recent.filter((item) => item !== topic)].slice(0, 4);
-}
-
-function makeConversation(personA, personB, place, relation, argued = false) {
-  const topic = argued ? "argument" : chooseConversationTopic(personA, personB, place, relation, state.recentTopics);
-  const lines = conversationLinesForTopic(topic, personA, personB, place, relation);
-  return { topic, lines };
 }
 
 // Simulation control
@@ -411,7 +402,6 @@ function advanceHour(skipRender = false, skipRequested = false) {
   const tryRobbery = skipTravel ? undefined : (robber, victim) => {
     if (!stageRobbery(state, robber, victim, buildings)) return false;
     state.nextStreetEvent = state.day * 24 + state.hour + 4;
-    addLog(`${robber.name} is approaching ${victim.name} for a robbery.`);
     return true;
   };
   // Resolve one decision at a time so encounters reserve both participants.
@@ -511,7 +501,7 @@ function triggerEvent(title, message, info = {}) {
   }
   const stamp=`Day ${state.day}, ${formatHour(state.hour)}`;
   state.recentEvents=[{title,message,stamp},...(state.recentEvents||[])].slice(0,12);
-  addLog(`${title}: ${message}`);
+  addLog(`${title}: ${message}`, info.incidentId);
   if(!state.pauseForEvents)return;
 
   if (els.eventModal.hidden) resumeAfterEvents = state.running;
@@ -760,7 +750,7 @@ function processInteractions(force = false) {
       return true; // Indicate that an event happened to stop skips
     }
     
-    const conversation = makeConversation(first, second, place, relation, willArgue);
+    const conversation = conversationFor(state, first, second, place, relation, willArgue);
 
     state.people = state.people.map((person) => {
       if (person.id !== first.id && person.id !== second.id) return person;
@@ -778,9 +768,14 @@ function processInteractions(force = false) {
       };
     });
 
-    rememberTopic(first.id, conversation.topic);
-    rememberTopic(second.id, conversation.topic);
-    addConversation(first, second, place, conversation, willArgue, force);
+    if (conversation) {
+      rememberTopic(first.id, conversation.topic);
+      rememberTopic(second.id, conversation.topic);
+      addConversation(place, conversation, willArgue, force);
+    } else if (!force) {
+      // Preserve the social cooldown even when no fresh transcript fits.
+      state.nextConversationAt = state.activitySeconds + 4 * LINE_SECONDS + 4;
+    }
     addLog(`${first.name} ${willArgue ? "argued" : "talked"} with ${second.name} at ${place.name}.`);
     break;
   }

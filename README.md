@@ -27,13 +27,9 @@ You guide the neighborhood by observing residents, checking how the town is doin
 
 ### Start the game
 
-On macOS, double-click **Play Willow Creek.command**. Leave the Terminal window open while playing. The launcher uses Node.js 18 or later. From a terminal you can also run
+[Play Willow Creek online](https://frenzsociety.vercel.app/) or double-click **Play Willow Creek.command** on macOS. Both open the same game in your browser. No installation or local server is needed. For devices without WebGL, use the [2D view](https://frenzsociety.vercel.app/?view=2d).
 
-```bash
-npm start
-```
-
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Use the same browser and address each time to keep local saves together. The game needs no package install. The layers icon opens **Map tools**. Choose **Use 2D map** there, or open the [2D view](http://127.0.0.1:8000/?view=2d) to skip WebGL at startup.
+Browser saves are separate for each address. To move a town from a local preview, choose **Settings → Download save** in the old game, then **Settings → Load save** on the live site.
 
 ### Catch a moment
 
@@ -84,7 +80,10 @@ People and vehicles can overlap in tight spaces. Home finishes change the look o
 
 ## Project setup and testing
 
+For local development only, use Node.js 18 or later. No package installation is required.
+
 ```bash
+npm start      # Preview local changes at http://127.0.0.1:8000/
 npm test       # Run the regression suite
 npm run build  # Prepare the static game in dist/
 ```
