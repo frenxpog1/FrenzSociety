@@ -113,6 +113,21 @@ export function hostedPractice(scene) {
   const bookmark = 'function rp(){ja||!tt';
   replaceOnce(bookmark, `const clubFrame=(${journalFrame})(Le,document.querySelector("#drawer"));
     function rp(){clubFrame.restore();ja||!tt`);
+  // The profile keeps the last inspected resident. A camera bookmark instead
+  // remembers the floor as it looked before the first Follow, even if unmarked.
+  // undefined means ordinary selection, null is a deliberately empty floor.
+  replaceOnce('var ja=null;', `var ja=null;
+    let restoredMarker;
+    function floorMarker() {
+      return restoredMarker === undefined ? se.selectedId : restoredMarker;
+    }`);
+  replaceOnce('Zn(),N.selectedId=t,e.alive?', 'Zn(),!$e&&e.alive&&!ja&&rp(),N.selectedId=t,e.alive?');
+  replaceOnce('ja={...Xa(),focusedBuilding:Cn', 'ja={...Xa(),marker:floorMarker(),focusedBuilding:Cn');
+  replaceOnce('rp(),se.followId=t', 'rp(),restoredMarker=undefined,se.followId=t');
+  replaceOnce('ro(t.x,t.y),ja=null', 'ro(t.x,t.y),!$e&&(restoredMarker=t.marker),ja=null');
+  replaceOnce('function Lo(){if(ja=null', 'function Lo(){restoredMarker=undefined;if(ja=null');
+  replaceOnce('let S=p.id===se.selectedId,w=ye.find', 'let S=p.id===floorMarker(),w=ye.find');
+
   const resize = 'function qa(t=!1){if(!tt)return;';
   replaceOnce(resize, resize + 'clubFrame.resize();');
   replaceOnce('Le.y=fe(Le.y,-e,e)', 'Le.y=fe(Le.y,clubFrame.lowerLimit(-e),e)');
