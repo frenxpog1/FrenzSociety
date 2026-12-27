@@ -1,5 +1,6 @@
 // Moonrise is a self-contained practice build. Keep its offline copy portable.
 // Fail on bundle drift instead of shipping partial instructions about saves.
+import { createDanceTransition } from './dance-transition.mjs';
 import { createLoungeGesture } from './lounge-gesture.mjs';
 import { journalFrame } from './journal-frame.mjs';
 import { installBoothDialogue } from './booth-dialogue.mjs';
@@ -108,6 +109,14 @@ export function hostedPractice(scene) {
   replaceOnce('function de(J){let pe=u.update();', 'function de(J){liveJournal.update(t);let pe=u.update();');
   installWatch(replaceOnce);
   installBoothDialogue(replaceOnce, scene);
+
+  // Use the same beat and seed as the bundled choreography in both views.
+  const blend = scene.match(/function Ah\(t,e,n,i\)\{[^]*?(?=function \$g\(t,e,n\))/);
+  if (!blend) throw new Error('Expected the Moonrise dance blend');
+  replaceOnce(blend[0], `const Ah=(${createDanceTransition})($g,gr);`);
+  replaceOnce('return{angle:c,lean:d,compression:h,twist:u', 'return{phase:i,angle:c,lean:d,compression:h,twist:u');
+  replaceOnce('e.danceChange=Number.isFinite(n)?{from:i,at:n}:null',
+    'e.danceChange=Number.isFinite(n)?Ah.begin(i,(i+1)%Za.length,n,m4(t.id),e.danceChange):null');
 
   // Change only the far arm. The near wrist still anchors the sip and glass.
   const resident = 'function Fh(t,e,n,i,o={}){';
