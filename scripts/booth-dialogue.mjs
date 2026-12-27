@@ -32,9 +32,17 @@ export function installBoothDialogue(replaceOnce, scene) {
       .paceLabel {display:none}
     }
   }
-  @media(min-width:541px) and (max-width:630px) and (max-height:540px) {
-    .game-shell:has(#followCard.booth:not([hidden])) .station h1 {
-      position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden
+  /* Leave the DJ's headphone hand clear of the clock. The speed menu
+     is wider than this station, so open it from the dial's edge. */
+  @media(min-width:541px) and (max-width:650px) and (max-height:540px) {
+    .game-shell:has(#followCard.booth:not([hidden])) .station {
+      & h1 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+      & .timepiece {padding-inline:3px 4px}
+      & .clock {flex-direction:column;gap:1px;margin-top:0;min-width:48px}
+      & .clock svg {display:none!important}
+      & #dayLabel {letter-spacing:.04em;max-width:55px;overflow:hidden;text-overflow:ellipsis}
+      & .time-jump>summary {padding-inline:2px}
+      & .jump-menu {left:-1px;right:auto}
     }
   }
   ` + compact);

@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { LEGACY_SAVE_KEY } from '../src/persistence.js';
 import { parkStreet } from './park-street.mjs';
+import { hostedPractice } from './practice.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const baseline = '39651bfed67f3cc65ceb903455cb0d657b60e4a7';
@@ -41,12 +42,19 @@ function assets(version) {
   const files = new Map();
   function visit(file) {
     if (files.has(file)) return;
+    // Banwa's town link serves the same entry point, including from practice.
+    if (version === 'after' && file === 'town.html') {
+      files.set(file, files.get('index.html'));
+      return;
+    }
     const ext = extname(file);
-    assert.ok(Object.hasOwn(types, ext) && /^(index\.html|[\w-]+\.css|src\/[\w./-]+)$/.test(file),
+    const practice = version === 'after' && file === 'Willow-Creek-Moonrise.html';
+    assert.ok(practice || (Object.hasOwn(types, ext) && /^(index\.html|[\w-]+\.css|src\/[\w./-]+)$/.test(file)),
       'Unexpected game asset ' + file);
-    const body = version === 'before'
+    const source = version === 'before'
       ? execFileSync('git', ['show', baseline + ':' + file], { cwd: root, maxBuffer: 8 * 1024 * 1024 })
       : readFileSync(join(root, file));
+    const body = practice ? Buffer.from(hostedPractice(source.toString())) : source;
     files.set(file, { body, type: types[ext] });
     const pattern = {
       '.html': /(?:href|src)=["']([^"']+)["']/g,
@@ -69,6 +77,8 @@ function assets(version) {
 }
 
 const builds = new Map(versions.map(v => [v, assets(v)]));
+assert.equal(lookup('/after/town.html'), lookup('/after/'));
+assert.ok(lookup('/after/Willow-Creek-Moonrise.html')?.body.includes('id="practiceVisit"'));
 function lookup(url) {
   const [, version, file] = /^\/(before|after)\/([^?#]*)/.exec(url) || [];
   return builds.get(version)?.get(file || 'index.html');
