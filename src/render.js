@@ -31,6 +31,7 @@ export function renderStats(state, els) {
     : 0;
   const couples = Object.values(state.relationships).filter((relation) => relation.couple).length;
   const night = state.hour >= 18 || state.hour < 6;
+  document.querySelector('body').classList.toggle('town-night', night);
   document.querySelector('#sunIcon').style.display = night ? 'none' : '';
   document.querySelector('#moonIcon').style.display = night ? 'block' : 'none';
   document.querySelector('#hudResidents').textContent = alive.length;

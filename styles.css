@@ -12,7 +12,7 @@
   --edge: #20364833;
   --sans: "Avenir Next", "Trebuchet MS", system-ui, sans-serif;
   --shadow: 0 2px 0 #1f30482e, 0 4px 16px #16253838;
-  font: 15px/1.45 var(--sans);
+  font: 93.75%/1.45 var(--sans);
   background: var(--ink);
   color: var(--ink);
 }
@@ -23,20 +23,23 @@ html, body, .game-shell {width:100%;height:100%;margin:0;overflow:hidden;overscr
 .game-symbols {position:absolute;width:0;height:0;overflow:hidden}
 .boot-overlay {
   position:fixed;inset:0;background:var(--paper);color:var(--ink);
-  display:grid;place-items:center;align-content:center;gap:8px;letter-spacing:-.045em;font:800 38px var(--sans);z-index:30
+  display:grid;place-items:center;align-content:center;gap:8px;letter-spacing:-.045em;font:800 2.533rem var(--sans);z-index:30
 }
 .boot-overlay svg {width:62px;height:62px;color:var(--accent);stroke-width:1.55}
 .sr-only {position:absolute;overflow:hidden;clip-path:inset(50%);height:1px;width:1px;white-space:nowrap}
 h1,h2,h3,p,blockquote,ol {margin:0}
-h1,h2,h3,.detail-name,.person-card strong,.build-card strong,#followName,.story-head strong,#pulseTitle {font:600 21px/1.14 var(--sans)}
-h3 {font-size:20px;margin:22px 0 8px}
+h1,h2,h3,.detail-name,.person-card strong,.build-card strong,#followName,.story-head strong,#pulseTitle {font:600 1.4rem/1.14 var(--sans)}
+h3 {font-size:1.333rem;margin:22px 0 8px}
 p,small {color:var(--muted)}
-small {display:block;font-size:14px}
+small {display:block;font-size:0.933rem}
 svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;flex:none}
-input,select,button,summary {font:600 14px/1.3 var(--sans);color:inherit;touch-action:manipulation}
+input,select,button,summary {font:600 0.933rem/1.3 var(--sans);color:inherit;touch-action:manipulation}
 button,select,input[type=number] {min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--wash)}
 button,summary,select,label:has(input[type=checkbox]),input:is([type=checkbox],[type=range]) {cursor:pointer}
 button,summary {transition:background-color .12s,color .12s;user-select:none}
+/* HUD surfaces switch instantly at dusk and dawn. Their controls must
+   change ink and backing in the same frame, including open panels. */
+:is(.sign,.modal) :is(button,summary),button.sign {transition:none}
 button {display:inline-flex;justify-content:center;align-items:center;gap:7px;overflow-wrap:anywhere}
 button:disabled {cursor:default;opacity:.56}
 summary {min-height:44px;align-content:center}
@@ -46,40 +49,116 @@ select {min-width:0;max-width:100%;text-overflow:ellipsis}
 option {background:var(--paper)}
 button[aria-pressed=true],.primary-button,#confirmConstruction,#inspectFollowed,.live-actions button:last-child,#followResident {color:var(--paper);background:var(--accent);border-color:var(--accent)}
 @media(hover:hover) {
-  button:enabled:hover,summary:hover {background-color:#e8dfcb;color:var(--ink)}
-  button[aria-pressed=true]:enabled:hover {background:#154852;color:var(--paper)}
+  button:enabled:hover,summary:hover {background-color:var(--hover,#e8dfcb);color:var(--ink)}
+  button[aria-pressed=true]:enabled:hover {background:var(--pressed-hover,#154852);color:var(--paper)}
 }
 button:enabled:active {transform:translateY(1px)}
 :focus-visible {outline:3px solid var(--accent);outline-offset:-3px}
-progress {width:100%;height:6px;display:block;appearance:none;background:#dedbcc;border:0;accent-color:var(--accent)}
-progress::-webkit-progress-bar {background:#dedbcc}
+progress {width:100%;height:6px;display:block;appearance:none;background:var(--track);border:0;accent-color:var(--accent)}
+progress::-webkit-progress-bar {background:var(--track)}
 progress::-webkit-progress-value {background:var(--accent)}
-.sign,.modal {
-  background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:12px;
-  box-shadow:var(--shadow);
+/* Sea glass by day, lamplit teal at night. Keep the translucent surface
+   separate from the solid paper used for controls and scrolling headers. */
+.sign,.modal,button:where(#watchStreet) {
+  --paper:#f6f5e8;
+  --ink:#152f38;
+  --muted:#344e54;
+  --accent:#064e4e;
+  --stamp:#922e15;
+  --urgent:#922e15;
+  --rule:#173e4438;
+  --edge:#244c505c;
+  --wash:#e1ebe2;
+  --hover:#cddfd5;
+  --pressed-hover:#153d40;
+  --hud-line:var(--rule);
+  --hud-hover:#1161541c;
+  --rim:#fffdf1dc;
+  --glint:#fffbed75;
+  --tint:235 245 229;
+  --selection:#f4c570;
+  --selection-ink:#243735;
+  --mark:#975018;
+  --field:#fffdf4;
+  --track:#bdc8bf;
+  color:var(--ink);
+  background:linear-gradient(120deg,var(--glint),transparent 72%),var(--paper);
+  border:1px solid var(--rim);border-radius:14px;
+  box-shadow:inset 0 1px var(--rim),inset 0 -1px var(--rule),
+    0 0 0 1px #10292940,0 3px 6px #10292924,0 9px 22px #10292926;
+}
+.town-night :where(.sign,.modal,#watchStreet) {
+  color-scheme:dark;
+  --paper:#142f39;
+  --ink:#fff4dc;
+  --muted:#d3e3df;
+  --accent:#a7e6d8;
+  --stamp:#ffc37e;
+  --urgent:#ffb699;
+  --rule:#b8deda42;
+  --edge:#b8deda85;
+  --wash:#284854;
+  --hover:#335762;
+  --pressed-hover:#cdf5e7;
+  --hud-hover:#b8dfd91f;
+  --rim:#c3e6e36b;
+  --glint:#47786d52;
+  --tint:9 30 44;
+  --mark:#ffcc82;
+  --field:#102934;
+  --track:#48616a;
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  @media not all and (prefers-reduced-transparency:reduce) {
+    /* Avoid filtering the moving canvas under every HUD island each frame.
+       Use denser glass during play and frost the paused HUD and reading panels. */
+    .game-shell:has(#toggleRun[data-paused=true]) {
+      --glass-density:.78;
+      --glass-filter:blur(14px) saturate(115%);
+    }
+    .drawer,.modal,.map-options-panel,.jump-menu {
+      --glass-density:.88;
+      --glass-filter:blur(14px) saturate(115%);
+    }
+    .sign,.modal,button:where(#watchStreet) {
+      background-color:rgb(var(--tint) / var(--glass-density,.91));
+      -webkit-backdrop-filter:var(--glass-filter,none);
+      backdrop-filter:var(--glass-filter,none);
+    }
+    /* An ancestor filter would prevent the open menu from sampling the town. */
+    :is(.station,.utilities):has(details[open]) {
+      background-color:var(--paper);
+      -webkit-backdrop-filter:none;
+      backdrop-filter:none;
+    }
+  }
+}
+:is(.sign,.modal) :focus-visible,:is(.sign,#watchStreet):focus-visible,
+.resident-lookup:focus-within {
+  outline:2px solid var(--ink);outline-offset:-4px;
+  box-shadow:inset 0 0 0 5px var(--paper);
 }
 .drawer,.modal,.map-options-panel {
   scrollbar-width:thin;scrollbar-color:#889695 transparent;
   overscroll-behavior:contain;overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere;
 }
-/* The open town ledger. Keep an opaque reading surface over the moving world. */
+/* The sticky heading conceals rows as they scroll under it. */
 .drawer {
   position:absolute;z-index:6;top:var(--below);bottom:var(--bottom);right:var(--right);
   width:min(386px,45vw);scroll-padding-top:66px;container-type:inline-size;
-  background:var(--paper);border-radius:13px;
   scrollbar-color:#889695 transparent;font-variant-numeric:tabular-nums;
 }
 @media (prefers-reduced-motion:no-preference) {
   .drawer:not([hidden]) {animation:open-ledger .18s ease-out}
-  @keyframes open-ledger {from {opacity:0;translate:0 7px}}
+  @keyframes open-ledger {from {translate:0 7px}}
 }
 .drawer-heading,.modal-header,.tracking,.goal-footer,.goal-heading,.detail-line,.relation-row div:first-child {display:flex;align-items:center;gap:10px;justify-content:space-between}
 .drawer-heading {
   position:sticky;top:0;z-index:2;min-height:61px;padding:0 7px 0 20px;
-  background:var(--paper);border-bottom:1px solid var(--rule);
+  background:linear-gradient(105deg,var(--wash),var(--paper));border-bottom:1px solid var(--rule);
 }
 .drawer-mark {width:32px;height:32px;color:var(--accent)}
-.drawer-heading h2 {flex:1;font-weight:750;letter-spacing:-.035em;font-size:24px}
+.drawer-heading h2 {flex:1;font-weight:750;letter-spacing:-.035em;font-size:1.6rem}
 .drawer :is(h3,.detail-name,.building-name,.build-card strong,.story-head strong) {font-weight:650}
 .drawer h3 {display:flex;align-items:center;gap:12px}
 .drawer h3::after {content:"";flex:1;height:1px;background:var(--rule)}
@@ -90,49 +169,49 @@ progress::-webkit-progress-value {background:var(--accent)}
   margin-inline:2px 4px;transform:rotate(-45deg)
 }
 .drawer :is(.stats,.exchange)[open] summary::before {transform:rotate(45deg)}
-#backResidents,#closeDrawer,#dismissStory,#stopFollowing {width:44px;height:44px;padding:0;background:transparent;border:none;font:25px/1 var(--sans);flex:none}
-#backResidents {margin-left:-14px;margin-right:-12px;font-size:32px}
+#backResidents,#closeDrawer,#dismissStory,#stopFollowing {width:44px;height:44px;padding:0;background:transparent;border:none;font:1.667rem/1 var(--sans);flex:none}
+#backResidents {margin-left:-14px;margin-right:-12px;font-size:2.133rem}
 :is(#backResidents,#closeDrawer,#dismissStory,#stopFollowing):hover {color:var(--accent)}
 [data-content] {padding:16px 20px 24px}
 [data-content] > :first-child {margin-top:0}
 [data-content=residents] {padding-top:6px}
 #routeCard,#addPersonBtn,.wide-button,#restart,#buildingSelect {width:100%;margin-top:12px}
 .person-card,.building-person,.occupied,.relation-row,.build-card {display:flex;gap:12px;align-items:center;width:100%;padding:13px 1px;background:transparent;border:none;border-radius:0;border-bottom:1px solid var(--rule);text-align:left;justify-content:flex-start}
-.person-card {font-size:14px;font-weight:450;padding:12px 4px;line-height:1.3;gap:15px}
+.person-card {font-size:0.933rem;font-weight:450;padding:12px 4px;line-height:1.3;gap:15px}
 .drawer :is(.resident-avatar,.profile-portrait,.story-head canvas) {
   flex:none;border-radius:50%;outline:1px solid var(--rule);outline-offset:2px;
 }
 .person-card .resident-avatar {width:56px;height:56px}
-.person-card.selected {background-image:linear-gradient(90deg,#f9b6412e,transparent)}
-.person-card.selected .resident-avatar {outline:2px solid var(--accent)}
+.person-card.selected {background-image:linear-gradient(90deg,#f9b64126,transparent)}
+.person-card.selected .resident-avatar {outline:2px solid var(--mark)}
 .person-card.dead .resident-avatar {filter:grayscale(1);opacity:.7}
 .person-card .resident-identity {text-align:left;min-width:0}
-.person-card .resident-identity strong {font-size:18px;font-weight:700}
+.person-card .resident-identity strong {font-size:1.2rem;font-weight:700}
 #routeCard {justify-content:flex-start;padding:8px 0;color:var(--accent);border:0;background:none;border-bottom:1px solid var(--rule);border-radius:0}
 #routeCard:after {content:"→";margin-left:auto}
 #residentHistory {padding:0 0 8px;border-bottom:1px solid var(--rule)}
 #residentHistory h3 {margin:16px 0 8px;font-weight:500}
 .memory {border-left:2px solid var(--rule);padding:0 0 0 12px;margin:14px 0}
-.memory small {color:var(--accent);font-size:12px;font-variant-numeric:tabular-nums}
+.memory small {color:var(--accent);font-size:0.8rem;font-variant-numeric:tabular-nums}
 .memory strong {display:block;line-height:1.24;margin:4px 0}
-.memory p {font-size:14px}
+.memory p {font-size:0.933rem}
 .memory blockquote {margin:6px 0 0;line-height:1.35}
 .person-card > span,.building-person > span:nth-child(2),.build-card > span {flex:1;min-width:0}
 .person-card .resident-action {display:block;margin:3px 0;color:var(--accent)}
-.person-card small {color:var(--muted);font-size:13px}
+.person-card small {color:var(--muted);font-size:0.867rem}
 .person-card .urgent,.danger-button,[data-valid=false] #constructionStatus {color:var(--urgent)}
 .person-card.dead {color:var(--muted)}
-.person-card::after,.occupied::after {content:"›";font-size:20px;color:var(--accent)}
+.person-card::after,.occupied::after {content:"›";font-size:1.333rem;color:var(--accent)}
 canvas#pulsePortrait {width:50px;height:50px;border-radius:5px;flex:none}
 .profile-portrait {height:96px;width:96px}
 .profile-identity,.story-head {display:flex;gap:14px;align-items:center}
 .profile-identity {gap:20px;padding:5px}
-.detail-name {font-size:28px}
-#liveActivity {display:block;font-size:14px;line-height:1.35;margin-top:5px;color:var(--accent)}
-.person-details h3 {font-size:17px;letter-spacing:-.025em;margin:22px 0 3px}
+.detail-name {font-size:1.867rem}
+#liveActivity {display:block;font-size:0.933rem;line-height:1.35;margin-top:5px;color:var(--accent)}
+.person-details h3 {font-size:1.133rem;letter-spacing:-.025em;margin:22px 0 3px}
 .profile-needs {display:grid;grid-template-columns:repeat(3,1fr);gap:15px;padding:8px 0 12px}
-.profile-needs>div>span {display:block;font-size:13px;color:var(--muted)}
-.profile-needs strong {display:block;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;margin:2px 0 7px}
+.profile-needs>div>span {display:block;font-size:0.867rem;color:var(--muted)}
+.profile-needs strong {display:block;font-size:1.333rem;font-weight:600;font-variant-numeric:tabular-nums;margin:2px 0 7px}
 .profile-needs .meter {height:5px;border-radius:3px;overflow:hidden}
 .profile-needs .energy span {background:#bb7826}
 .profile-identity>div {min-width:0;overflow-wrap:anywhere}
@@ -142,32 +221,34 @@ canvas#pulsePortrait {width:50px;height:50px;border-radius:5px;flex:none}
 :is(.profile-actions,.inspect-tools,.journal-tabs,.save-tools>div,.new-town-confirm)>button {flex:1}
 .save-tools>div>button {flex-basis:42%}
 .detail-line,.building-facts>div,.today-entry {padding:8px 0;border-bottom:1px solid var(--rule)}
-.detail-line span,.building-facts span,.today-entry time,.event-log strong,.conversation>span,.eyebrow,.building-category,.save-status,.story-entry small {font-size:14px;color:var(--accent)}
+.detail-line span,.building-facts span,.today-entry time,.event-log strong,.conversation>span,.eyebrow,.building-category,.save-status,.story-entry small {font-size:0.933rem;color:var(--accent)}
 .detail-line strong {text-align:right;font-weight:500;max-width:65%}
 .today-entry {display:flex;gap:11px}
 .today-entry time {font-variant-numeric:tabular-nums}
-.meter,.mini-meter {height:4px;background:#dedbcc;margin-top:-1px}
+.meter,.mini-meter {height:4px;background:var(--track);margin-top:-1px}
 .meter span,.mini-meter i {display:block;height:100%;background:var(--accent)}
 .meter.hunger span,.mini-meter.conflict i {background:var(--urgent)}
 .meter.happiness span,.mini-meter.romance i {background:#377c72}
-.town-totals,.stats-grid,.building-facts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:14px}
+.town-night :is(.meter.happiness span,.mini-meter.romance i) {background:var(--accent)}
+.town-night .profile-needs .energy span {background:var(--mark)}
+.town-totals,.stats-grid,.building-facts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:0.933rem}
 .town-totals div,.stats-grid article {color:var(--muted)}
-.town-totals strong,.stats-grid strong,.building-facts strong {display:block;font:600 22px var(--sans);color:var(--ink);margin-top:3px}
+.town-totals strong,.stats-grid strong,.building-facts strong {display:block;font:600 1.467rem var(--sans);color:var(--ink);margin-top:3px}
 .town-totals {text-align:center;gap:0;border-bottom:1px solid var(--rule);padding-bottom:15px}
 .town-totals div+div {border-left:1px solid var(--rule)}
-.town-totals strong {color:var(--accent);font-size:25px;font-weight:700}
-.occupied {font-size:15px;padding:10px 1px}
+.town-totals strong {color:var(--accent);font-size:1.667rem;font-weight:700}
+.occupied {font-size:1rem;padding:10px 1px}
 .occupied span {margin-left:auto;font-weight:450;color:var(--muted)}
 .community-goal {border-top:1px solid var(--rule);padding:13px 0 8px}
-.goal-heading span,.goal-footer span {font-size:14px;color:var(--accent);flex:none}
-.community-goal.is-met .goal-heading span {color:#287163}
+.goal-heading span,.goal-footer span {font-size:0.933rem;color:var(--accent);flex:none}
+.community-goal.is-met .goal-heading span {color:var(--accent)}
 .community-goal.is-met progress {--brass:#287163}
 .goal-footer button {background:none;border:none;padding:0}
 .community-goal p {margin:4px 0 9px}
 .stats {border-top:1px solid var(--rule)}
 .stats-grid {gap:14px 8px}
 .section-heading {margin:18px 0 8px}
-.section-heading h2 {margin:3px 0 6px;font-size:26px}
+.section-heading h2 {margin:3px 0 6px;font-size:1.733rem}
 .building-facts {grid-template-columns:1fr 1fr}
 .presence-dot {width:8px;height:8px;background:var(--accent);border-radius:50%}
 .arriving .presence-dot {background:none;border:1px solid var(--accent)}
@@ -181,35 +262,35 @@ canvas#pulsePortrait {width:50px;height:50px;border-radius:5px;flex:none}
 .journal-tabs {gap:0;border-bottom:1px solid var(--rule);margin-bottom:12px}
 .journal-tabs button {border:none;border-radius:0;padding:6px 2px;background:none;color:var(--muted)}
 .journal-tabs button[aria-pressed=true] {
-  color:var(--accent);box-shadow:inset 0 -2px var(--accent);
-  background-image:linear-gradient(transparent,#12656609)
+  color:var(--ink);border-bottom:3px solid var(--mark);
+  background:var(--hud-hover)
 }
-.story-preference,.checkbox-label {display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;margin:8px 0}
+.story-preference,.checkbox-label {display:flex;align-items:center;gap:10px;min-height:44px;font-size:0.933rem;margin:8px 0}
 .story-controls {flex-wrap:nowrap;margin-bottom:8px}
 #storyFilter {flex:1}
 .story-entry,.event-log li,.conversation {padding:15px 0;border-bottom:1px solid var(--rule)}
-.story-head strong,.event-log strong {display:block;margin:3px 0;font-size:19px}
-.event-log strong {font:600 14px var(--sans)}
+.story-head strong,.event-log strong {display:block;margin:3px 0;font-size:1.267rem}
+.event-log strong {font:600 0.933rem var(--sans)}
 #eventLog {padding:0;list-style:none}
 .story-head canvas {width:43px;height:43px}
-.story-entry[data-unread=true] small::before {content:"◆ ";font-size:11px}
+.story-entry[data-unread=true] small::before {content:"◆ ";font-size:0.733rem}
 .story-entry p,.conversation p,.story-empty {margin:7px 0;color:var(--ink)}
 .drawer :is(.story-entry>blockquote,.exchange p,.conversation p) {border-left:2px solid var(--edge);padding-left:12px}
-.drawer :is(.story-head small,.conversation>span,.building-category) {font-size:12px;font-weight:600;letter-spacing:.045em}
-blockquote {color:var(--muted);font-style:italic;font-family:var(--sans);font-size:16px}
+.drawer :is(.story-head small,.conversation>span,.building-category) {font-size:0.8rem;font-weight:600;letter-spacing:.045em}
+blockquote {color:var(--muted);font-style:italic;font-family:var(--sans);font-size:1.067rem}
 .exchange strong {display:block;color:var(--accent)}
 .story-buttons {display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .story-buttons button {padding:7px 9px}
 .story-buttons button:last-child:not(:first-child) {background:none}
 @media (hover:hover) {
-  .drawer :is(.person-card,.occupied,.building-person,.build-card,.journal-tabs button,summary):hover {background-color:#1265660e}
-  .drawer :is(#followResident,.primary-button):enabled:hover {background:#184454;color:var(--paper)}
+  .drawer :is(.person-card,.occupied,.building-person,.build-card,.journal-tabs button,summary):hover {background-color:var(--hud-hover);color:var(--ink)}
+  .drawer :is(#followResident,.primary-button):enabled:hover {background:var(--pressed-hover);color:var(--paper)}
 }
 @container (max-width:325px) {
-  .town-totals {font-size:13px}
-  .town-totals strong {font-size:21px}
+  .town-totals {font-size:0.867rem}
+  .town-totals strong {font-size:1.4rem}
   .stats-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .journal-tabs button {font-size:13px}
+  .journal-tabs button {font-size:0.867rem}
   .drawer .build-card canvas {height:62px;width:62px}
   .drawer .build-card,.drawer .person-card {gap:11px}
   .drawer .person-card .resident-avatar {width:46px;height:46px}
@@ -220,30 +301,30 @@ blockquote {color:var(--muted);font-style:italic;font-family:var(--sans);font-si
 .controls select {width:56%}
 .controls input[type=number] {width:80px}
 #deathAge {width:32%;height:44px}
-#deathAgeLabel {font-size:14px}
+#deathAgeLabel {font-size:0.933rem}
 .new-town-confirm,.setting-note,.modal-body {margin-top:14px}
 .modal-backdrop {position:fixed;inset:0;display:grid;place-items:center;z-index:15;background:#081816ab}
 .modal {width:min(430px,94vw);max-height:88dvh;padding:22px}
 .modal-summary {display:flex;gap:12px;color:var(--accent)}
-.relation-row {display:grid;gap:5px;margin-top:8px;grid-template-columns:1fr;font-size:15px;font-weight:450}
-.relation-row strong {font:600 19px var(--sans)}
+.relation-row {display:grid;gap:5px;margin-top:8px;grid-template-columns:1fr;font-size:1rem;font-weight:450}
+.relation-row strong {font:600 1.267rem var(--sans)}
 #eventModalBody {white-space:pre-line}
 
 /* Find residents without leaving the town ledger. */
 .resident-lookup {
   display:flex;align-items:center;gap:9px;min-height:46px;padding-left:12px;
-  margin:10px 0 5px;background:#fffdfa;border:1px solid var(--edge);border-radius:5px
+  margin:10px 0 5px;background:var(--field);border:1px solid var(--edge);border-radius:9px
 }
 .resident-lookup:focus-within {border-color:var(--accent)}
 .resident-lookup svg {width:18px;color:var(--accent)}
 #residentSearch {
-  flex:1;min-width:0;padding:0;height:44px;font:400 16px var(--sans);
+  flex:1;min-width:0;padding:0;height:44px;font:400 1.067rem var(--sans);
   color:var(--ink);background:transparent;border:none;outline:none;appearance:none
 }
 #residentSearch::-webkit-search-cancel-button {display:none}
-#residentSearch::placeholder {color:#67707b;opacity:1}
-#residentCount {font-size:13px;color:var(--accent)}
+#residentSearch::placeholder {color:var(--muted);opacity:1}
+#residentCount {font-size:0.867rem;color:var(--accent)}
 #residentCount:has(+[hidden]) {margin-right:13px}
-#clearResidentSearch {width:44px;padding:0;margin-left:-8px;background:none;border:0;font:22px var(--sans)}
+#clearResidentSearch {width:44px;padding:0;margin-left:-8px;background:none;border:0;font:1.467rem var(--sans)}
 #residentEmpty {padding:14px 0}
 [data-content=residents]:has(#residentSearch:not(:placeholder-shown)) #routeCard {display:none}
