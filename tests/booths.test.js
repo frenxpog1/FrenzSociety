@@ -32,6 +32,56 @@ test('both pairs put glasses down before a reply even for off-beat dialogue', ()
   }
 });
 
+test('the toast is an upright offer and reply, independent of seat and clock phase', () => {
+  for (const first of [0, 1, 2, 3]) {
+    const pair = [first, first ^ 1];
+    const seats = [{}, {}], previous = [], onset = [];
+    let shared = 0, longest = 0;
+    for (let tick = 0; tick < 1320; tick++) {
+      const elapsed = tick / 100, now = 17.4 + elapsed;
+      const lifts = pair.map((seat, i) => {
+        const speaking = Math.floor(elapsed / 3.3) % 2 === i;
+        const chat = { elapsed, speaking, toast: true, initiator: i === 0 };
+        const cue = tableGesture(seat, now, 3.3, chat, seats[i]);
+        assert.equal(cue.sip, 0);
+        assert.ok(cue.toast >= 0 && cue.toast <= 1);
+        if (cue.toast > 0) onset[i] ??= tick;
+        if (elapsed < 9.4 || elapsed >= 12.4) assert.equal(cue.toast, 0);
+        const pose = { pitch: 0, arm: () => ({ x: 2.91, y: -6.38, z: .41 }) };
+        const side = i ? -1 : 1;
+        loungeArms(pose, now, cue.gesture, cue.sip, side, true, cue.toast);
+        const hands = [pose.arm(-side), pose.arm(side)];
+        assert.equal(hands[0].glass, 0);
+        if (previous[i]) hands.forEach(({x,y,z}, j) => {
+          const p = previous[i][j];
+          assert.ok(Math.hypot(x-p.x, y-p.y, z-p.z) < .5);
+        });
+        previous[i] = hands;
+        return cue.toast === 1 && hands[0].y > -1 && hands[0].z > 4.09;
+      });
+      shared = lifts.every(Boolean) ? shared + 1 : 0;
+      longest = Math.max(longest, shared);
+    }
+    assert.ok(onset[1] - onset[0] >= 30 && onset[1] - onset[0] <= 50);
+    assert.ok(longest >= 30, 'hold both glasses clear of the table for at least 300 ms');
+  }
+});
+
+test('a paused toast stays still and cannot leak into ordinary drinks or a rewind', () => {
+  const memory = {};
+  const chat = Object.freeze({ elapsed: 10.8, speaking: false, toast: true, initiator: true });
+  const raised = tableGesture(0, 10.8, 3.3, chat, memory, 'Bea');
+  assert.equal(raised.toast, 1);
+  assert.deepEqual(tableGesture(0, 10.8, 3.3, chat, memory, 'Bea'), raised);
+  assert.equal(tableGesture(0, 0, 3.3, { ...chat, elapsed: 0 }, memory, 'Bea').toast, 0);
+  for (const [elapsed, text] of [[1.55, 'Your ice is melting.'], [4.85, 'Calamansi soda. Try a sip.']]) {
+    const ordinary = { elapsed, speaking: false, text };
+    const cue = tableGesture(0, elapsed, 3.3, ordinary, memory, 'Bea');
+    assert.equal(cue.toast, 0);
+    assert.ok(cue.sip > 0);
+  }
+});
+
 test('ambient pairs vary their gestures independently', () => {
   assert.notDeepEqual(tableGesture(0, 1.6, 3.3), tableGesture(2, 1.6, 3.3));
 });

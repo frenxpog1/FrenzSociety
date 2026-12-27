@@ -16,16 +16,32 @@ export function tableGesture(seat, seconds, lineLength, chat, memory = {}, id = 
   if (fresh) {
     memory.id = id;
     memory.sipStart = -Infinity;
+    memory.offerStart = -Infinity;
     memory.time = lineStart;
     memory.speaking = speaking;
     memory.weight = +speaking;
     memory.from = +speaking;
     memory.change = -Infinity;
   }
+  // Key the invitation to the last reply, independent of seat and camera.
+  // Remember the start so a chat cut short can still settle the glass.
+  if (chat?.toast) {
+    const sinceCheers = chat.elapsed - 3 * lineLength;
+    const age = sinceCheers + (chat.initiator ? .45 : .05);
+    if (age >= 0) {
+      memory.offerStart = seconds - age;
+      memory.release = chat.initiator ? 1.8 : 1.65;
+    }
+  }
+  const age = seconds - memory.offerStart;
+  const lift = Number.isFinite(age)
+    ? Math.max(0, Math.min(1, age / .76, (memory.release + .82 - age) / .82)) : 0;
+  const toast = lift * lift * (3 - 2 * lift);
+
   // The cup follows a single trajectory, even if the dialogue clock changes.
   // Accept a new lift only as its cue passes, never halfway to the mouth.
   const cue = lineStart + .08 * lineLength;
-  if (!speaking && (Math.floor(line / 2) + seat) % 3 !== 2 &&
+  if (!chat?.toast && !toast && !speaking && (Math.floor(line / 2) + seat) % 3 !== 2 &&
       memory.time < cue && cue <= seconds && cue - memory.sipStart >= lineLength - 1e-6) {
     memory.sipStart = cue;
   }
@@ -44,25 +60,26 @@ export function tableGesture(seat, seconds, lineLength, chat, memory = {}, id = 
   const u = Math.max(0, Math.min(1, (seconds - memory.change - delay) / (speaking ? .62 : .56)));
   memory.weight = memory.from + (+speaking - memory.from) * u * u * (3 - 2 * u);
   memory.time = seconds;
-  return { speaking, sip, gesture: memory.weight };
+  return { speaking, sip, gesture: memory.weight, toast };
 }
 
 // Blend the free wrist before elbow placement. The other hand and glass use
 // the same lift parameter, so the glass stays attached through interruptions.
-export function loungeArms(pose, time, weight, sip, side, paired) {
+export function loungeArms(pose, time, weight, sip, side, paired, toast = 0) {
   const nod = Math.max(0, Math.sin(time * 3.19)) ** 3;
   const accent = Math.max(0, Math.sin(time * 5.4)) ** 3;
-  const pulse = paired ? (nod + (accent - nod) * weight) * (1 - sip) : 0;
+  const pulse = paired ? (nod + (accent - nod) * weight) * (1 - sip) * (1 - toast) : 0;
   pose.headPitch = -.14 * sip + (.21 - .12 * weight) * pulse;
   pose.nod = -.12 * pulse;
-  pose.pitch += .055 * pulse;
+  pose.pitch += .055 * pulse + .045 * toast;
+  weight *= 1 - .85 * toast;
   const rest = pose.arm;
   pose.arm = hand => {
     if (hand === -side) {
       const tilt = Math.max(0, Math.min(1, (sip - .56) / .44));
       return {
-        x: 2.83 - 2.01 * sip, y: -2.98 + 4.24 * sip + .14 * pulse,
-        z: 4.09 - 1.16 * sip + 2 * sip * (1 - sip), glass: tilt * tilt * (3 - 2 * tilt)
+        x: 2.83 - 2.01 * sip - 1.28 * toast, y: -2.98 + 4.24 * sip + .14 * pulse + 4.1 * toast,
+        z: 4.09 - 1.16 * sip + 2 * sip * (1 - sip) + 1.66 * toast, glass: tilt * tilt * (3 - 2 * tilt)
       };
     }
     const p = rest(hand);
@@ -90,7 +107,13 @@ export function boothHit(people, x, y) {
 
 export function stageBooths(replaceOnce) {
   replaceOnce('Ja=[-1,1].flatMap(t=>[[t*64,17],[t*51,30]])', 'Ja=' + JSON.stringify(guests));
-  replaceOnce('text:o.text,index:i,mood:n.mood', 'text:o.text,index:i,mood:n.mood,elapsed:(t.activitySeconds||0)-n.startedAt');
+  // Build-time anchor keeps the cue specific to this exchange without adding
+  // fields to saved conversations or changing topic selection.
+  const lines = '"A toast?","To getting out of work on time.","For once!","Cheers!"';
+  replaceOnce('c(e,"drinks",8,' + lines + ')', 'c(e,"drinks",8,...toastLines)');
+  replaceOnce('function ln(t,e){', 'const toastLines=[' + lines + '];function ln(t,e){');
+  replaceOnce('text:o.text,index:i,mood:n.mood',
+    'text:o.text,index:i,mood:n.mood,elapsed:(t.activitySeconds||0)-n.startedAt,initiator:r,toast:n.lines.length===4&&n.lines[0].text===toastLines[0]&&n.lines[3].text===toastLines[3]');
   replaceOnce('function bh(t,e,n){let i=t.danceSpot-Go,o=e/Ei+(i>=2?.57:0);n??=Math.floor(o)%2===i%2;let r=o%1,s=!n&&(Math.floor(o/2)+i)%3!==2,a=Math.max(0,Math.min(1,(r-.08)/.77)),l=s&&a>0&&a<1?Math.min(1,1.45*Math.sin(Math.PI*a)**2):0;return{speaking:n,sip:l}}',
     `const seatMotion=Array.from({length:4},()=>({}));
     ${tableGesture}
@@ -100,14 +123,19 @@ export function stageBooths(replaceOnce) {
   replaceOnce('ride:!!l,chat:V,mood:A,pose:v', 'ride:!!l,chat:v==="lounge"?null:V,mood:A,pose:v');
   replaceOnce('Q.pass):!x&&de?', 'Q.pass):v==="lounge"?void 0:!x&&de?');
   replaceOnce('{speaking:a,sip:l}=bh(n,e.activitySeconds||0,i?.speaking)',
-    '{speaking:a,sip:l,gesture:weight}=bh(n,e.activitySeconds||0,i)');
+    '{speaking:a,sip:l,gesture:weight,toast:offer}=bh(n,e.activitySeconds||0,i)');
+  replaceOnce('h=d*(s?.32:.66)', 'h=d*(s?.32-.18*offer:.66)');
   replaceOnce('let u=s?Math.max(0,Math.sin(o*(c?5.4:3.19)))**3*(1-l):0;t.headPitch=-.14*l+(c?.09:.21)*u,t.nod=-.12*u,t.pitch+=.055*u,t.speaking=c;let f=t.arm;t.arm=p=>{if(p===-d){let m=xa((l-.56)/.44);return{x:2.83-2.01*l,y:-2.98+4.24*l+.14*u,z:4.09-1.16*l+2*l*(1-l),glass:m}}return c?{x:3.32+.96*u,y:-3.06+2.83*u,z:3.32+1.6*u}:f(p)}}',
-    `t.speaking=!!c&&l<.45;loungeArms(t,o,s?weight:0,l,d,s)}
+    `t.speaking=!!c&&l<.45;loungeArms(t,o,s?weight:0,l,d,s,offer)}
     ${loungeArms}
     `);
-  replaceOnce('{speaking:M,sip:_}=b?bh(e,l,o.chat?.speaking)', '{speaking:M,sip:_,gesture:blend}=b?bh(e,l,o.chat)');
+  replaceOnce('{speaking:M,sip:_}=b?bh(e,l,o.chat?.speaking)', '{speaking:M,sip:_,gesture:blend,toast:offer=0}=b?bh(e,l,o.chat)');
   replaceOnce('Math.sin(l*(M?7:3))', '((1-blend)*Math.sin(l*3)+blend*Math.sin(l*7))');
-  replaceOnce('M?[T*(7+re),R+1.4+re*1.8]:[T,D]', '[T*(1+(6+re)*blend),D+(R+1.4+re*1.8-D)*blend]');
+  // Keep the far hand low so the near wrist and upright glass read as one
+  // clear silhouette. The elbow travels forward but stays below the rim.
+  replaceOnce('M?[T*(7+re),R+1.4+re*1.8]:[T,D]', '[T*(1+(6+re)*blend*(1-.8*offer)),D+(R+1.4+re*1.8-D)*blend*(1-.8*offer)]');
+  replaceOnce('[T*(6.8-1.34*_),R+5.8-6.5*_]', '[T*(6.8-1.34*_+4.6*offer),R+5.8-6.5*_-7.8*offer]');
+  replaceOnce('[T*(3.2+1.1*_),R+7.4-1.9*_]', '[T*(3.2+1.1*_+4.5*offer),R+7.4-1.9*_-3.5*offer]');
   replaceOnce('if(M){K(t,T*2.38', 'if(M&&_<.45){K(t,T*2.38');
   replaceOnce('!ln(se,p.id)?.speaking', '!ln(se,p.id)');
 
