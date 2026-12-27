@@ -142,3 +142,38 @@ test('Follow preserves ordinary targets for close-ups, departures and other view
   }
   assert.ok(Math.abs(boothCamera(1280,-64,{height:720,scale:2.4}) - 153.6) < 1e-6);
 });
+
+test('switching from a booth to a dancer uses the incoming card before the first pan', () => {
+  const start = hosted.indexOf('function boothFollowX(');
+  const activate = hosted.slice(start,hosted.indexOf('function qn(',start));
+  const trackStart = hosted.indexOf('let r=i,s=se.motion[se.followId]');
+  const track = hosted.slice(trackStart,hosted.indexOf('}if(Se.setTransform',trackStart));
+  for (const [width,height,top] of [[320,568,368],[340,600,400],[360,640,430],[375,640,408],[375,667,460]]) {
+    const scale = width*8/2300;
+    const person = {id:'ari',locationId:'moonrise',alive:true};
+    const motion = {x:50,y:50+11/16,pose:'dance'};
+    const state = {activeChat:{placeId:'moonrise'},people:[person],motion:{ari:motion}};
+    const camera = {x:0,y:0};
+    const card = {hidden:false,getBoundingClientRect:()=>({top:card.top})};
+    const noop = ()=>{};
+    const context = {
+      se:state, Le:camera, He:width, ze:height, Ne:scale, Rt:2300, Tt:1600, $e:false,
+      nn:'moonrise', fi:()=>true, Ga:()=>({x:50,y:50}), En:()=>person,
+      document:{querySelector:id=>id==='#followCard'?card:{hidden:true,setAttribute:noop}},
+      refreshFollowCard:()=>{card.top=top;}, rp:noop, No:noop, qa:noop, Si:noop, On:()=>1,
+      fe:(x,min,max)=>Math.min(max,Math.max(min,x)), matchMedia:()=>({matches:false}),
+      ro:(x,y)=>{camera.x=-(x-1150)*scale;camera.y=-(y-800)*scale;},
+      Q0:(x,y)=>({x:x-1150,y:y-800}), Ep:delta=>delta*.16, n:1000/60
+    };
+    const frame = runInNewContext(activate+'\nah("ari");(i)=>{'+track+'}',context);
+    assert.equal(card.top,top);
+    const initial = camera.y;
+    for (let i=0;i<30;i++) {
+      frame(person);
+      assert.ok(Math.abs(camera.y-initial)<.001);
+      const center = height/2 + camera.y;
+      assert.ok(center-84*scale>=112);
+      assert.ok(Math.ceil(center+62.65*scale)+11+63<=top-6);
+    }
+  }
+});
