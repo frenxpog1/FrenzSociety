@@ -134,8 +134,12 @@ export function stageBooths(replaceOnce) {
   // Keep the far hand low so the near wrist and upright glass read as one
   // clear silhouette. The elbow travels forward but stays below the rim.
   replaceOnce('M?[T*(7+re),R+1.4+re*1.8]:[T,D]', '[T*(1+(6+re)*blend*(1-.8*offer)),D+(R+1.4+re*1.8-D)*blend*(1-.8*offer)]');
-  replaceOnce('[T*(6.8-1.34*_),R+5.8-6.5*_]', '[T*(6.8-1.34*_+4.6*offer),R+5.8-6.5*_-7.8*offer]');
-  replaceOnce('[T*(3.2+1.1*_),R+7.4-1.9*_]', '[T*(3.2+1.1*_+4.5*offer),R+7.4-1.9*_-3.5*offer]');
+  // Partners are staggered in depth. Raise the nearer rim a little higher
+  // instead of extending both hands past each other in screen space.
+  replaceOnce('[T*(6.8-1.34*_),R+5.8-6.5*_]', '[T*(6.8-1.34*_+.8*offer),R+5.8-6.5*_-(6.2+3*((e.danceSpot-Go)%2))*offer]');
+  replaceOnce('[T*(3.2+1.1*_),R+7.4-1.9*_]', '[T*(3.2+1.1*_+2.1*offer),R+7.4-1.9*_-3.5*offer]');
+  // Match the 3D glass palette, including between gestures.
+  replaceOnce('e.seed%2?"#43e2bc":"#ff8e39"', 'e.seed%2?"#ff8e39":"#43e2bc"');
   replaceOnce('if(M){K(t,T*2.38', 'if(M&&_<.45){K(t,T*2.38');
   replaceOnce('!ln(se,p.id)?.speaking', '!ln(se,p.id)');
 
