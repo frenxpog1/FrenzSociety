@@ -1,3 +1,4 @@
+import { installBoothCamera } from "./booth-camera.mjs";
 import { stageBooths } from "./booths.mjs";
 import { groundMarkers } from "../src/diorama/selection.js";
 
@@ -17,6 +18,7 @@ export function hostedPractice(scene) {
     function z({state:L,buildings:j,focused:W,hoveredPerson:markerHover,`);
   replaceOnce('located:rh,scale:Ne', 'located:rh,hoveredPerson:Wa,scale:Ne');
   replaceOnce('L.people.length,L.followId,Q]', 'L.people.length,L.followId,Q,markerHover,L.cinematic]');
+  installBoothCamera(replaceOnce);
   replaceOnce('o.render(r,s),D}function E(', 'placeMarkers(D,L,Q,markerHover),o.render(r,s),D}function E(');
   replaceOnce('t.beginPath(),t.ellipse(S.x,S.y,8*p,4.8*p,0,0,2*Math.PI),t.strokeStyle="#fff1b4",t.lineWidth=2.2,t.stroke();', '');
 

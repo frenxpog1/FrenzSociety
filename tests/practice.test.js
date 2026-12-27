@@ -34,7 +34,7 @@ test('club downloads are distinguishable from regular Willow Creek saves', () =>
 
 test('hosted Moonrise updates floor markers even on paused hover changes', () => {
   assert.ok(hosted.includes('placeMarkers(D,L,Q,markerHover),o.render(r,s)'));
-  assert.ok(hosted.includes('L.followId,Q,markerHover,L.cinematic]'));
+  assert.ok(hosted.includes('L.followId,Q,markerHover,L.cinematic,boothView]'));
   assert.ok(!hosted.includes('t.ellipse(S.x,S.y,8*p,4.8*p'));
   assert.throws(() => hostedPractice(source.replace('located:rh,scale:Ne', '')), /Moonrise marker/);
 });
