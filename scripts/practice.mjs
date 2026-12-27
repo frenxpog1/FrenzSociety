@@ -1,5 +1,6 @@
 // Moonrise is a self-contained practice build. Keep its offline copy portable.
 // Fail on bundle drift instead of shipping partial instructions about saves.
+import { createLoungeGesture } from './lounge-gesture.mjs';
 import { journalFrame } from './journal-frame.mjs';
 import { createJournal } from '../src/journal.js';
 
@@ -103,6 +104,15 @@ export function hostedPractice(scene) {
   replaceOnce('for(let P of J.lines){let $=wi(I,"p");wi($,"strong",P.speaker),wi($,"span",P.text)}',
     'liveJournal.exchange(t,J,I,te.firstElementChild);');
   replaceOnce('function de(J){let pe=u.update();', 'function de(J){liveJournal.update(t);let pe=u.update();');
+  // Change only the far arm. The near wrist still anchors the sip and glass.
+  const resident = 'function Fh(t,e,n,i,o={}){';
+  replaceOnce(resident, `const loungeGesture=(${createLoungeGesture})();
+    ` + resident);
+  replaceOnce('let re=Math.sin(l*5+S.seed%11);ee=[M?[T*(7+re),R+1.4+re*1.8]:[T,D],[T*(6.8-1.34*_),R+5.8-6.5*_]],te=[[T*1.5,R+7],[T*(3.2+1.1*_),R+7.4-1.9*_]]',
+    `loungeGesture(e,M,l,T,R,S.seed,ee[0],te[0]);
+     ee[1]=[T*(6.8-1.34*_),R+5.8-6.5*_];
+     te[1]=[T*(3.2+1.1*_),R+7.4-1.9*_]`);
+
   // The Follow card already gives the activity. Guard both selection and
   // hover before the card refresh, including the first frame after switching.
   const activityTag = '(S||p.id===Wa)&&!ln(se,p.id)?.speaking&&!hn(se,p.id)';
