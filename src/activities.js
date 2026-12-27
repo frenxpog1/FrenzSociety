@@ -1,8 +1,12 @@
+import { advanceFishing, atPier, onLanding } from "./fishing.js";
+import { advanceParty, CLUB_ID } from "./nightlife.js";
 import { BUS_STOPS } from './transit.js';
 import { speakerFor } from './dialogue.js';
 import { hasArrived } from './movement.js';
 import { encounterFor } from './crime.js';
+import { transportActivity } from './police-transport.js';
 import { isPatrolling } from './resident-behavior.js';
+import { advanceBakery, orderingBread, havingBread } from './bakery.js';
 // Restaurant service advances in simulation seconds, and freezes whenever time is paused.
 import { gameConfig, buildings } from "./constants.js";
 import { isWorkHour } from "./simulation.js";
@@ -41,7 +45,14 @@ export function activityText(person) {
 }
 // Use the same travel truth for the profile, follow card and map labels.
 export function residentActivity(state,person) {
-  if(!person.alive || encounterFor(state,person.id))return person.status;
+  const encounter=encounterFor(state,person.id);
+  if(encounter?.phase==='escort')return transportActivity(state,person,encounter);
+  if(!person.alive || encounter)return person.status;
+  if (atPier(person)) {
+    if (!hasArrived(state,person) || !onLanding(state.motion[person.id])) return 'Heading to the mill pond';
+    if (person.fishing.result) return person.fishing.result === 'catch' ? 'Reeling in a tilapia' : 'Reeling in an empty line';
+    return person.fishing.elapsed < 1.6 ? 'Casting a line' : 'Waiting for a bite';
+  }
   if(isPatrolling(person,state.hour))return 'Patrolling the streets';
   const chat = speakerFor(state,person.id);
   if (chat && state.activeChat.kind === "chat") {
@@ -53,13 +64,20 @@ export function residentActivity(state,person) {
     const onboard = state.people.filter(p => state.motion[p.id]?.vehicle === 'passenger').length;
     const at = m.busStop != null;
     const stop = BUS_STOPS[at ? m.busStop : m.busNext]?.name;
-    return 'Bus driver · ' + (at?'At ':'Next stop ') + stop + ' · ' + onboard + ' on board';
+    return 'Jeepney · ' + (at?'At ':'Next stop ') + stop + ' · ' + onboard + ' on board';
   }
-  if (m?.waitingBus) return 'Waiting for the bus at ' + (BUS_STOPS[m.route?.[0]?.board]?.name || 'the curb');
-  if (m?.mode==='driver') return 'Walking to the bus stop';
+  if (m?.waitingBus) return 'Waiting for the jeepney at ' + (BUS_STOPS[m.route?.[0]?.board]?.name || 'the curb');
+  if (m?.mode==='driver') return 'Walking to the jeepney stop';
   if (m && !hasArrived(state,person)) {
-    const verb = {bike:'Cycling', car:'Driving', passenger:'Riding the bus'}[m.vehicle];
-    const destination = buildings.find(b=>b.id===person.locationId)?.name || 'town';
+    if (person.locationId === CLUB_ID && m.locationId === CLUB_ID && !m.vehicle) {
+      if (person.lineIndex != null) return 'Moving up in line';
+      if (person.doorSeconds == null) return m.pose === 'lounge' ? 'Heading to the terrace' :
+        m.pose === 'dj' ? 'Heading to the DJ booth' : 'Heading to the dance floor';
+    }
+    const verb = {bike:'Cycling', car:'Driving', passenger:'Riding the jeepney'}[m.vehicle];
+    const destination = person.status === orderingBread ? 'the bakery' :
+      person.status === havingBread ? 'the fountain' :
+      buildings.find(b=>b.id===person.locationId)?.name || 'town';
     return (verb || (/running|fleeing|chasing/i.test(person.status) ? 'Running' : 'Walking')) + ' to ' + destination;
   }
   return activityText(person);
@@ -71,6 +89,9 @@ export function advanceActivities(
   force = false,
 ) {
   if ((!state.running && !force) || seconds <= 0) return;
+  if (!force) advanceFishing(state, buildings, seconds, arrived);
+  advanceBakery(state, buildings, gameConfig, seconds, arrived, force);
+  advanceParty(state, seconds, arrived);
   const cooks = state.people.filter(
     (p) =>
       inService(p) &&

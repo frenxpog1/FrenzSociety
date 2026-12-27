@@ -1,4 +1,8 @@
-# Willow Creek in miniature
+# Banwa in miniature
+
+The current view uses warm paper, blue ink and teal accents. Each resident has a consistent face across the portrait and moving model. Uniforms change with the activity. Props share a joint with the gripping hand. The viewing angle opens a sightline past foreground roofs during close tracking.
+
+The neighborhood centers on the pandesal queue, jeepney stops and Kapehan. The ten home designs pair an outdoor detail with a corresponding interior. The half court hosts a basketball replay. The mill has one working fishing spot.
 
 ## Street-level pass
 

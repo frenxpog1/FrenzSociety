@@ -30,7 +30,7 @@ export function advanceDialogue(state) {
     }
     return p?.alive && p.locationId === chat.placeId && !p.mealOrder &&
       !p.casinoVisit && !p.jailHoursRemaining && !state.motion[id]?.vehicle &&
-      !state.crimeEncounters?.some(c => [c.officerId, c.robberId, c.victimId].includes(id));
+      !state.crimeEncounters?.some(c => [c.officerId, c.robberId, c.victimId, c.witnessId].includes(id));
   });
   if (!bothHere || !speakerFor(state, chat.personId)) state.activeChat = null;
 }

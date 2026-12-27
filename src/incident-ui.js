@@ -1,4 +1,4 @@
-import { liveIncidents } from "./incidents.js";
+import { incidentMarkerPosition, liveIncidents } from "./incidents.js";
 import { buildings } from "./constants.js";
 import { frameIncident, incidentPoint } from "./world.js";
 import { formatHour } from "./utils.js";
@@ -75,6 +75,17 @@ export function incidentUI(state, selectPerson) {
       markers = entries.map(marker);
       layer.replaceChildren(...markers.map(m=>m.button));
       journal.replaceChildren(...entries.map(c=>card(c,false)));
+    } else {
+      // Keep focus on the same action as a call becomes a response.
+      for (const {c,button} of markers) {
+        const next = active.find(item=>item.id===c.id);
+        if (next.detail===c.detail) continue;
+        Object.assign(c,next);
+        button.setAttribute('aria-label','Live · '+c.detail);
+        const row = journal.querySelector('[data-incident="'+c.id+'"] p');
+        if (row) row.textContent = c.detail;
+        if (c===featured) alert.querySelector("p").textContent = c.detail;
+      }
     }
     const main = entries.find(c=>!dismissed.has(c.id) && state.followId!==c.victimId);
     if (featured !== main) {
@@ -86,8 +97,8 @@ export function incidentUI(state, selectPerson) {
     layer.hidden = !!blocked || !entries.length;
     if (!blocked) for (const {c,button} of markers) {
       const q = incidentPoint(c);
-      const x = Math.round(q.x - 38), y = Math.round(q.y - 48);
-      button.hidden = x < -38 || x > q.width - 38 || y < -35 || y > q.height;
+      const { x, y, hidden } = incidentMarkerPosition(q);
+      button.hidden = hidden;
       const transform = 'translate(' + x + 'px,' + y + 'px)';
       if (button.style.transform !== transform) button.style.transform = transform;
     }

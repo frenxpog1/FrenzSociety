@@ -12,17 +12,24 @@ import { tmpdir } from 'node:os';
 import { dirname, extname, isAbsolute, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { SAVE_KEY } from '../src/persistence.js';
+import { LEGACY_SAVE_KEY } from '../src/persistence.js';
 import { parkStreet } from './park-street.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const baseline = '97aed1c';
+const baseline = '39651bfed67f3cc65ceb903455cb0d657b60e4a7';
 const { values } = parseArgs({ options: { check: { type: 'boolean' }, out: { type: 'string' } } });
 const versions = ['before', 'after'];
 const desktop = { width: 1280, height: 570 };
 const mobile = { width: 390, height: 844 };
-const day = parkStreet({ day: true, quiet: true, legacy: true });
-const night = parkStreet({ legacy: true });
+// Both versions start from the same v1 town. The new one must migrate it.
+function fixture(options) {
+  const save = parkStreet({ ...options, legacy: true });
+  save.version = 1;
+  save.town.buildings = save.town.buildings.filter(b => b.type !== 'club');
+  return save;
+}
+const day = fixture({ day: true, quiet: true });
+const night = fixture({});
 const types = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2',
@@ -48,7 +55,7 @@ function assets(version) {
     }[ext];
     if (!pattern) return;
     for (const [, ref] of body.toString().matchAll(pattern)) {
-      if (!ref.startsWith('data:') && !ref.startsWith('#'))
+      if (!ref.startsWith('data:') && !ref.startsWith('#') && !ref.startsWith('?'))
         visit(posix.join(posix.dirname(file), ref.split(/[?#]/)[0]));
     }
   }
@@ -104,7 +111,7 @@ async function capture(browser, origin, out, version, fixture, viewport) {
   const context = await browser.newContext({
     viewport, hasTouch: phone, isMobile: phone, deviceScaleFactor: 1, serviceWorkers: 'block',
     storageState: { cookies: [], origins: [{ origin,
-      localStorage: [{ name: SAVE_KEY, value: JSON.stringify(fixture) }],
+      localStorage: [{ name: LEGACY_SAVE_KEY, value: JSON.stringify(fixture) }],
     }] },
   });
   const base = origin + '/' + version + '/';
@@ -123,6 +130,14 @@ async function capture(browser, origin, out, version, fixture, viewport) {
     await page.locator('#townNotice').waitFor({ state: 'hidden' });
     const click = selector => phone ? selector.tap() : selector.click();
     async function shot(label) {
+      // The two editions frame landmarks differently on startup and Follow.
+      // Compare them at the same zoom without changing either game's defaults.
+      const target = label.includes('profile') ? 5 : 1;
+      await page.evaluate(async zoom => {
+        const world = await import(new URL('src/world.js', location.href).href);
+        world.zoomWorld(zoom / world.cameraFrame().zoom);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }, target);
       const metadata = await page.evaluate(async () => {
         await document.fonts.ready;
         const { state } = await import(new URL('src/state.js', location.href).href);
@@ -137,13 +152,11 @@ async function capture(browser, origin, out, version, fixture, viewport) {
       assert.equal(metadata.day, fixture.town.day);
       assert.equal(metadata.hour, fixture.town.hour);
       assert.equal(metadata.running, false);
+      assert.equal(metadata.zoom, target * 100 + '%');
       if (label.includes('profile')) assert.equal(metadata.following, fixture.town.selectedId);
-      else {
-        assert.equal(metadata.zoom, '100%');
-        assert.equal(metadata.labels, 'false');
-      }
+      else assert.equal(metadata.labels, 'false');
       const file = version + '-' + label + '.png';
-      await page.screenshot({ path: join(out, file) });
+      await page.screenshot({ path: join(out, file), animations:'disabled' });
       result.shots.push({ file, ...metadata });
       console.log(file, metadata.zoom);
     }

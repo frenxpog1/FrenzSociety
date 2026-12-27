@@ -1,3 +1,4 @@
+import { isGatheringGuest } from "./gatherings.js";
 import { BUS_STOPS } from './transit.js';
 import { buildings, busJob } from './constants.js';
 import { encounterFor, nearbyVictim, stageRobbery } from './crime.js';
@@ -10,7 +11,7 @@ export function staffRoute(state, jobs) {
   if (!jobs.some(j => j.name === busJob.name)) jobs.push({...busJob});
   const adults = state.people.filter(p => p.alive && !p.isChild);
   if (adults.some(p => p.job?.title === busJob.name)) return;
-  const available = adults.filter(p => !p.jailHoursRemaining && !p.sick && !p.mealOrder &&
+  const available = adults.filter(p => !p.fishing && !isGatheringGuest(p) && !p.jailHoursRemaining && !p.sick && !p.mealOrder &&
     !p.casinoVisit && !encounterFor(state, p.id) && !state.motion[p.id]?.vehicle);
   const driver = available.find(p => !p.job) || [...available].reverse().find(p =>
     p.job?.title === 'Police Officer (Day)' &&
@@ -26,8 +27,8 @@ export function staffRoute(state, jobs) {
     driver.locationId = busJob.building;
     driver.status = 'Driving the town bus';
   }
-  recordMoment(state, {kind:'life', personId:driver.id, title:driver.name + ' joined the bus service',
-    detail:'The town bus runs from 06:00 to 18:00. Follow the driver to see who boards.'});
+  recordMoment(state, {kind:'life', personId:driver.id, title:driver.name + ' joined Route 01',
+    detail:'The jeepney runs from 06:00 to 18:00. Follow the driver to see who boards.'});
 }
 
 // Check for encounters on foot between hourly decisions, while the two people
@@ -62,8 +63,8 @@ export function noteRides(state) {
     const place = buildings.find(b => b.id === p.locationId)?.name || 'town';
     const driver = state.people.find(d => state.motion[d.id]?.vehicle === 'bus');
     const trip = {
-      bus: [p.name + ' is driving the bus', 'The bus is picking up riders until 18:00.'],
-      passenger: [p.name + ' boarded the bus', 'On the way to ' + place + (driver ? ' with ' + driver.name + ' at the wheel.' : '.')],
+      bus: [p.name + ' is driving the jeepney', 'Route 01 is picking up riders until 18:00.'],
+      passenger: [p.name + ' boarded the jeepney', 'On the way to ' + place + (driver ? ' with ' + driver.name + ' at the wheel.' : '.')],
       car: [p.name + ' is driving', 'Heading to ' + place + ' by car.'],
       bike: [p.name + ' is cycling', 'Riding a bicycle to ' + place + '.'],
     }[mode];

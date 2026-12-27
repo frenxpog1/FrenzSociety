@@ -1,13 +1,17 @@
 import { hostedPractice } from "./practice.mjs";
-import { mkdir, copyFile, cp, readFile, rm, writeFile } from "node:fs/promises";
+import { townAssets } from "./town-assets.mjs";
+import { dirname } from "node:path";
+import { mkdir, copyFile, readFile, rm, writeFile } from "node:fs/promises";
 
 // Keep the regular game on the same origin so it can still read existing saves.
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
 await copyFile("index.html", "dist/town.html");
-for (const file of ["styles.css", "modern.css"])
-  await copyFile(file, `dist/${file}`);
-await cp("src", "dist/src", { recursive: true });
+for (const file of townAssets()) {
+  const destination = `dist/${file}`;
+  await mkdir(dirname(destination), { recursive: true });
+  await copyFile(file, destination);
+}
 
 // Only the hosted version of the standalone scene has a way back to the town.
 const scene = "Willow-Creek-Moonrise.html";
