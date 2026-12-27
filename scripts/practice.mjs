@@ -185,22 +185,26 @@ export function hostedPractice(scene) {
       return high >= low ? y - fe(y-lift, low, high) : lift;
     }
     ` + follow);
-  // Changing orientation changes the zoom limit. A selection made in
-  // landscape must get the portrait framing back before its first paint.
+  // Rotation can report several landscape sizes before portrait returns.
+  // Keep the default fit through intermediate resizes, but preserve manual zoom.
   const observe = 'new ResizeObserver(()=>qa(!0))';
   replaceOnce(observe, `new ResizeObserver(()=>{
       const wide=He>540 && ze<=540;
       const standard=Math.abs(Ne-Math.min(He<600?1.45:2.4,On()*8))<.001;
       qa(true);
-      if ($e || !se?.followId || se.cinematic || se.activeChat?.placeId!==nn ||
-          wide===(He>540 && ze<=540) || !document.querySelector("#drawer").hidden) return;
+      const nowWide=He>540 && ze<=540;
+      if ((!wide && !nowWide) || $e || !se?.followId || se.cinematic ||
+          se.activeChat?.placeId!==nn || !document.querySelector("#drawer").hidden) return;
       const motion=se.motion[se.followId];
       if (motion?.pose!=="lounge" && motion?.pose!=="dance") return;
       if (standard) {
-        Le.zoom=fe((He<600?1.45:2.4)/On(),1,8);
-        qa();
+        const fit=fe((He<600?1.45:2.4)/On(),1,8);
+        if (Math.abs(Le.zoom-fit)>.001) {
+          Le.zoom=fit;
+          qa();
+        }
       }
-      panToGuest(motion,se.followId);
+      if (wide!==nowWide) panToGuest(motion,se.followId);
     })`);
   replaceOnce('i&&(ro(i.x*Rt/100,i.y*Tt/100),Si())',
     'if(i) panToGuest(i,t)');

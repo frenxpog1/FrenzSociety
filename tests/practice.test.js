@@ -143,6 +143,45 @@ test('Follow preserves ordinary targets for close-ups, departures and other view
   assert.ok(Math.abs(boothCamera(1280,-64,{height:720,scale:2.4}) - 153.6) < 1e-6);
 });
 
+test('short landscape Follow stacks the clock and keeps its wider menu anchored to the dial', () => {
+  const scope = '.game-shell:has(#followCard.booth:not([hidden])) .station {';
+  const start = hosted.indexOf(scope);
+  assert.ok(start >= 0);
+  const station = hosted.slice(start, hosted.indexOf('\n    }',start));
+  assert.match(station, /\.clock\s*\{[^}]*flex-direction:column/);
+  assert.match(station, /\.jump-menu\s*\{[^}]*left:-1px;right:auto/);
+});
+
+test('intermediate landscape sizes preserve booth fit on return without replacing manual zoom', () => {
+  const start = hosted.indexOf('new ResizeObserver(');
+  const observer = hosted.slice(start,hosted.indexOf('.observe(t)',start));
+  for (const zoom of [8,5]) {
+    let size = [320,568];
+    const pans = [];
+    const context = {
+      se:{followId:'faye',activeChat:{placeId:'club'},motion:{faye:{pose:'lounge'}}},
+      nn:'club', $e:false, Le:{zoom}, document:{querySelector:()=>({hidden:true})},
+      ResizeObserver:class { constructor(fn) { this.resize=fn; } },
+      fe:(v,min,max)=>Math.min(max,Math.max(min,v)),
+      On:()=>Math.min(context.He/2300,context.ze/1600),
+      qa:()=>{
+        [context.He,context.ze]=size;
+        context.Ne=context.On()*context.Le.zoom;
+      },
+      panToGuest:()=>pans.push(context.Le.zoom)
+    };
+    context.qa();
+    const {resize} = runInNewContext(observer,context);
+    for (size of [[568,320],[631,360],[844,390],[320,568]]) {
+      resize();
+      const limit = size[0]<600 ? 1.45 : 2.4;
+      assert.equal(context.Le.zoom,zoom===8 ? Math.min(8,limit/context.On()) : zoom);
+    }
+    assert.equal(pans.length,2);
+    assert.equal(pans.at(-1),zoom);
+  }
+});
+
 test('switching from a booth to a dancer uses the incoming card before the first pan', () => {
   const start = hosted.indexOf('function boothFollowX(');
   const activate = hosted.slice(start,hosted.indexOf('function qn(',start));
