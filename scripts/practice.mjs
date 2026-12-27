@@ -141,6 +141,28 @@ export function hostedPractice(scene) {
   replaceOnce('function Lo(){if(ja=null', 'function Lo(){restoredMarker=undefined;if(ja=null');
   replaceOnce('let S=p.id===se.selectedId,w=ye.find', 'let S=p.id===floorMarker(),w=ye.find');
 
+  // Follow starts with an immediate pan, then tracks the same target every
+  // frame. Limit that target, not the camera itself, so drag and Back stay free.
+  const follow = 'function ah(t){';
+  replaceOnce(follow, `function boothFollowX(motion, person) {
+      const x = motion.x * Rt / 100;
+      if ($e || He > 700 || (He > 540 && ze <= 540) || motion.pose !== 'lounge' ||
+          person?.locationId !== nn || !fi(se, person) || !(Ne > 0)) return x;
+      // The 172-unit floor has a 1.3-unit brass stroke. Keep twelve CSS
+      // pixels clear at each edge whenever the current zoom allows it.
+      const spare = He / 2 - 12 - Math.ceil(86.65 * Ne);
+      if (spare < 0) return x;
+      const club = Ga(nn);
+      if (!club) return x;
+      const center = club.x * Rt / 100;
+      return fe(x, center - spare / Ne, center + spare / Ne);
+    }
+    ` + follow);
+  replaceOnce('i&&(ro(i.x*Rt/100,i.y*Tt/100),Si())',
+    'i&&(ro(boothFollowX(i,En(se.people,t)),i.y*Tt/100),Si())');
+  replaceOnce('let a=Q0(s.x*Rt/100,s.y*Tt/100,10),l=document.querySelector("#drawer")',
+    'let a=Q0(boothFollowX(s,r),s.y*Tt/100,10),l=document.querySelector("#drawer")');
+
   const resize = 'function qa(t=!1){if(!tt)return;';
   replaceOnce(resize, resize + 'clubFrame.resize();');
   replaceOnce('Le.y=fe(Le.y,-e,e)', 'Le.y=fe(Le.y,clubFrame.lowerLimit(-e),e)');
