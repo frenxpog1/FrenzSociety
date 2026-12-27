@@ -10,6 +10,7 @@
   --wash: #f1eadc;
   --rule: #20364823;
   --edge: #20364833;
+  --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --sans: "Avenir Next", "Trebuchet MS", system-ui, sans-serif;
   --shadow: 0 2px 0 #1f30482e, 0 4px 16px #16253838;
   font: 93.75%/1.45 var(--sans);
@@ -22,13 +23,13 @@ html, body, .game-shell {width:100%;height:100%;margin:0;overflow:hidden;overscr
 [hidden], body:not([data-loading]) .boot-overlay {display:none!important}
 .game-symbols {position:absolute;width:0;height:0;overflow:hidden}
 .boot-overlay {
-  position:fixed;inset:0;background:var(--paper);color:var(--ink);
-  display:grid;place-items:center;align-content:center;gap:8px;letter-spacing:-.045em;font:800 2.533rem var(--sans);z-index:30
+  position:fixed;inset:0;background:#10292c;color:#ffe2ab;
+  display:grid;place-items:center;align-content:center;gap:8px;letter-spacing:-.045em;font:500 2.533rem var(--serif);z-index:30
 }
-.boot-overlay svg {width:62px;height:62px;color:var(--accent);stroke-width:1.55}
+.boot-overlay svg {width:62px;height:62px;color:#f3ca84;stroke-width:1.55}
 .sr-only {position:absolute;overflow:hidden;clip-path:inset(50%);height:1px;width:1px;white-space:nowrap}
 h1,h2,h3,p,blockquote,ol {margin:0}
-h1,h2,h3,.detail-name,.person-card strong,.build-card strong,#followName,.story-head strong,#pulseTitle {font:600 1.4rem/1.14 var(--sans)}
+h1,h2,h3,.detail-name,.person-card strong,.build-card strong,#followName,.story-head strong,#pulseTitle {font:500 1.4rem/1.14 var(--serif)}
 h3 {font-size:1.333rem;margin:22px 0 8px}
 p,small {color:var(--muted)}
 small {display:block;font-size:0.933rem}
@@ -57,71 +58,57 @@ button:enabled:active {transform:translateY(1px)}
 progress {width:100%;height:6px;display:block;appearance:none;background:var(--track);border:0;accent-color:var(--accent)}
 progress::-webkit-progress-bar {background:var(--track)}
 progress::-webkit-progress-value {background:var(--accent)}
-/* Sea glass by day, lamplit teal at night. Keep the translucent surface
-   separate from the solid paper used for controls and scrolling headers. */
-.sign,.modal,button:where(#watchStreet) {
-  --paper:#f6f5e8;
-  --ink:#152f38;
-  --muted:#344e54;
-  --accent:#064e4e;
-  --stamp:#922e15;
-  --urgent:#922e15;
-  --rule:#173e4438;
-  --edge:#244c505c;
-  --wash:#e1ebe2;
-  --hover:#cddfd5;
-  --pressed-hover:#153d40;
+/* Moonrise's brass mount and warm lettering over smoked harbour glass.
+   The fallback is solid and the palette never inverts at sunset. */
+.sign,.modal,button:where(#watchStreet),.live-marker {
+  color-scheme:dark;
+  --paper:#10282a;
+  --ink:#fff7e7;
+  --muted:#d4e3de;
+  --accent:#ffda96;
+  --stamp:#ffd48d;
+  --urgent:#ffb399;
+  --rule:#f3d09c40;
+  --edge:#eac78d80;
+  --wash:#223f40;
+  --hover:#375557;
+  --pressed-hover:#ffe8ba;
   --hud-line:var(--rule);
-  --hud-hover:#1161541c;
-  --rim:#fffdf1dc;
-  --glint:#fffbed75;
-  --tint:235 245 229;
-  --selection:#f4c570;
-  --selection-ink:#243735;
-  --mark:#975018;
-  --field:#fffdf4;
-  --track:#bdc8bf;
+  --hud-hover:#ffe5b01a;
+  --rim:#e6bf7c;
+  --tint:3 36 39;
+  --selection:#ffdb8c24;
+  --selection-ink:#ffe1a3;
+  --mark:#ffc875;
+  --field:#0c2327;
+  --track:#456163;
+}
+.sign,.modal,button:where(#watchStreet) {
   color:var(--ink);
-  background:linear-gradient(120deg,var(--glint),transparent 72%),var(--paper);
-  border:1px solid var(--rim);border-radius:14px;
-  box-shadow:inset 0 1px var(--rim),inset 0 -1px var(--rule),
-    0 0 0 1px #10292940,0 3px 6px #10292924,0 9px 22px #10292926;
+  background:linear-gradient(117deg,#fff4cb17,transparent 35%,#aee6da0b 75%,transparent),
+    linear-gradient(180deg,#87caba12,transparent 38%,#00141938),var(--paper);
+  border:1px solid var(--rim);border-radius:9px;
+  box-shadow:inset 0 1px #fff8dc59,inset 0 0 0 3px #0821248c,inset 0 0 0 4px #ffe2a74d,
+    0 0 0 1px #39251b99,0 3px 5px #07161866,0 9px 22px #07191c42;
 }
 .town-night :where(.sign,.modal,#watchStreet) {
-  color-scheme:dark;
-  --paper:#142f39;
-  --ink:#fff4dc;
-  --muted:#d3e3df;
-  --accent:#a7e6d8;
-  --stamp:#ffc37e;
-  --urgent:#ffb699;
-  --rule:#b8deda42;
-  --edge:#b8deda85;
-  --wash:#284854;
-  --hover:#335762;
-  --pressed-hover:#cdf5e7;
-  --hud-hover:#b8dfd91f;
-  --rim:#c3e6e36b;
-  --glint:#47786d52;
-  --tint:9 30 44;
-  --mark:#ffcc82;
-  --field:#102934;
-  --track:#48616a;
+  --tint:6 25 32;
+  --rim:#d7ad70;
 }
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
   @media not all and (prefers-reduced-transparency:reduce) {
     /* Avoid filtering the moving canvas under every HUD island each frame.
        Use denser glass during play and frost the paused HUD and reading panels. */
     .game-shell:has(#toggleRun[data-paused=true]) {
-      --glass-density:.78;
+      --glass-density:.79;
       --glass-filter:blur(14px) saturate(115%);
     }
     .drawer,.modal,.map-options-panel,.jump-menu {
-      --glass-density:.88;
+      --glass-density:.82;
       --glass-filter:blur(14px) saturate(115%);
     }
     .sign,.modal,button:where(#watchStreet) {
-      background-color:rgb(var(--tint) / var(--glass-density,.91));
+      background-color:rgb(var(--tint) / var(--glass-density,.86));
       -webkit-backdrop-filter:var(--glass-filter,none);
       backdrop-filter:var(--glass-filter,none);
     }
@@ -155,11 +142,12 @@ progress::-webkit-progress-value {background:var(--accent)}
 .drawer-heading,.modal-header,.tracking,.goal-footer,.goal-heading,.detail-line,.relation-row div:first-child {display:flex;align-items:center;gap:10px;justify-content:space-between}
 .drawer-heading {
   position:sticky;top:0;z-index:2;min-height:61px;padding:0 7px 0 20px;
-  background:linear-gradient(105deg,var(--wash),var(--paper));border-bottom:1px solid var(--rule);
+  background:linear-gradient(105deg,var(--wash),var(--paper));border-bottom:1px solid var(--edge);
 }
 .drawer-mark {width:32px;height:32px;color:var(--accent)}
-.drawer-heading h2 {flex:1;font-weight:750;letter-spacing:-.035em;font-size:1.6rem}
-.drawer :is(h3,.detail-name,.building-name,.build-card strong,.story-head strong) {font-weight:650}
+.drawer-heading h2 {flex:1;display:flex;align-items:center;gap:12px;font-weight:500;letter-spacing:-.02em;font-size:1.73rem}
+.drawer-heading h2::after {content:"";flex:1;height:3px;border-block:1px solid var(--rule)}
+.drawer :is(h3,.detail-name,.building-name,.build-card strong,.story-head strong) {font-weight:500}
 .drawer h3 {display:flex;align-items:center;gap:12px}
 .drawer h3::after {content:"";flex:1;height:1px;background:var(--rule)}
 .drawer :is(.save-tools>h3,.story-preference) {margin-top:0}
@@ -186,7 +174,7 @@ progress::-webkit-progress-value {background:var(--accent)}
 .person-card.selected .resident-avatar {outline:2px solid var(--mark)}
 .person-card.dead .resident-avatar {filter:grayscale(1);opacity:.7}
 .person-card .resident-identity {text-align:left;min-width:0}
-.person-card .resident-identity strong {font-size:1.2rem;font-weight:700}
+.person-card .resident-identity strong {font-size:1.33rem;font-weight:500}
 #routeCard {justify-content:flex-start;padding:8px 0;color:var(--accent);border:0;background:none;border-bottom:1px solid var(--rule);border-radius:0}
 #routeCard:after {content:"→";margin-left:auto}
 #residentHistory {padding:0 0 8px;border-bottom:1px solid var(--rule)}
@@ -213,7 +201,7 @@ canvas#pulsePortrait {width:50px;height:50px;border-radius:5px;flex:none}
 .profile-needs>div>span {display:block;font-size:0.867rem;color:var(--muted)}
 .profile-needs strong {display:block;font-size:1.333rem;font-weight:600;font-variant-numeric:tabular-nums;margin:2px 0 7px}
 .profile-needs .meter {height:5px;border-radius:3px;overflow:hidden}
-.profile-needs .energy span {background:#bb7826}
+.profile-needs .energy span {background:#edb05c}
 .profile-identity>div {min-width:0;overflow-wrap:anywhere}
 #openFriendModal {margin-top:10px}
 .profile-actions,.inspect-tools,.story-controls,.journal-tabs,.visit-buttons,.save-tools>div,.new-town-confirm {display:flex;gap:8px;flex-wrap:wrap}
@@ -228,9 +216,7 @@ canvas#pulsePortrait {width:50px;height:50px;border-radius:5px;flex:none}
 .meter,.mini-meter {height:4px;background:var(--track);margin-top:-1px}
 .meter span,.mini-meter i {display:block;height:100%;background:var(--accent)}
 .meter.hunger span,.mini-meter.conflict i {background:var(--urgent)}
-.meter.happiness span,.mini-meter.romance i {background:#377c72}
-.town-night :is(.meter.happiness span,.mini-meter.romance i) {background:var(--accent)}
-.town-night .profile-needs .energy span {background:var(--mark)}
+.meter.happiness span,.mini-meter.romance i {background:#8edacc}
 .town-totals,.stats-grid,.building-facts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:0.933rem}
 .town-totals div,.stats-grid article {color:var(--muted)}
 .town-totals strong,.stats-grid strong,.building-facts strong {display:block;font:600 1.467rem var(--sans);color:var(--ink);margin-top:3px}

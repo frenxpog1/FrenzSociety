@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, statSync } from 'node:fs';
-import { townAssets } from '../scripts/town-assets.mjs';
+import { townAssets, withToolArt } from '../scripts/town-assets.mjs';
 import { openReel, shots } from '../src/reel.js';
 import { isScene } from '../src/scenes.js';
 
@@ -30,7 +30,25 @@ test('the old film link, replay list, night announcement and fallback cars stay 
   }
 });
 
-test('scene links open the same town entry in practice mode in development and production', () => {
+test('only the legacy root party link redirects to the original Moonrise practice', () => {
+  const { redirects } = JSON.parse(readFileSync('vercel.json', 'utf8'));
+  assert.deepEqual(redirects, [{
+    source: '/', has: [{ type: 'query', key: 'scene', value: 'party' }],
+    destination: '/Willow-Creek-Moonrise.html', permanent: false
+  }]);
+  const html = readFileSync('index.html', 'utf8');
+  assert.match(html, /id="moonrisePractice" href="Willow-Creek-Moonrise.html"/);
+  assert.match(html, /id="partyScene" href="town.html\?demo=1&amp;scene=party"/);
+});
+
+test('only the original Moonrise toolbar artwork is embedded in town styling', () => {
+  const css = withToolArt('', readFileSync('Willow-Creek-Moonrise.html', 'utf8'));
+  assert.ok(css.includes('data:image/webp;base64,'));
+  assert.ok(!css.includes('<script'));
+  assert.throws(() => withToolArt('', ''), /Missing Moonrise/);
+});
+
+test('scene links stay in Banwa practice, including Dance night from the homepage', () => {
   const html = readFileSync('index.html', 'utf8');
   const scenes = html.match(/<section data-content="scenes"[^>]*>([^]*?)<\/section>/)[1];
   for (const entry of ['/', '/town.html']) {
@@ -39,7 +57,7 @@ test('scene links open the same town entry in practice mode in development and p
     assert.ok(links.some(link => link.searchParams.get('scene') === 'party'));
     assert.ok(links.some(link => link.searchParams.get('scene') === 'transport'));
     for (const url of links) {
-      assert.equal(url.pathname, entry);
+      assert.equal(url.pathname, url.searchParams.get('scene') === 'party' ? '/town.html' : entry);
       assert.equal(url.searchParams.get('demo'), '1');
     }
   }

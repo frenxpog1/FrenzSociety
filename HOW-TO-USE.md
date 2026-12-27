@@ -4,7 +4,7 @@ The town map shows the districts. Open **Scenes** to practice a patrol, visit th
 
 ## 🚀 Quick Start
 
-[Play Moonrise](https://frenzsociety.vercel.app/) or double-click **Play Willow Creek.command** on macOS. This practice scene restarts on reload. Choose **Open my town** to [continue your regular Willow Creek game](https://frenzsociety.vercel.app/town.html).
+[Open Banwa](https://frenzsociety.vercel.app/) or use the existing [town link](https://frenzsociety.vercel.app/town.html) to continue the same saved game. For a temporary visit choose **Map → Moonrise practice**, [open the terrace](https://frenzsociety.vercel.app/Willow-Creek-Moonrise.html) or double-click **Play Willow Creek.command** on macOS. Practice restarts on reload. Return to your town tab when finished.
 
 ### Optional local development
 

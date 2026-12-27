@@ -158,20 +158,22 @@ body:has(#streetScene[open]) #townMap::after {display:none}
 .scene-shortcuts:not(:has(#replayStreet[hidden])) #visitMoonrise {grid-column:1/-1}
 #visitMoonrise {color:var(--accent)}
 #followCard #changeMove {font-size:13px;color:var(--accent);padding:4px 10px}
-#partyScene + #practiceScene {margin-top:0;border-top:0}
-:is(#practiceScene,#partyScene) {
+:is(#practiceScene,#partyScene,#moonrisePractice) {
   display:flex;gap:12px;align-items:center;text-decoration:none;color:var(--accent);
   border-block:1px solid var(--hud-line);padding:12px 5px;margin-top:12px
 }
-:is(#practiceScene,#partyScene) span {flex:1;font:500 20px var(--sans);color:var(--ink)}
-:is(#practiceScene,#partyScene) small {font:500 13px var(--sans);margin-top:3px}
+:is(#practiceScene,#partyScene,#moonrisePractice) span {flex:1;font:500 1.33rem var(--serif);color:var(--ink)}
+:is(#practiceScene,#partyScene,#moonrisePractice) small {font:500 .867rem var(--sans);margin-top:3px}
+#moonrisePractice,#practiceScene {margin-top:0;border-top:0}
+#moonrisePractice {padding-top:4px;gap:6px}
+#moonrisePractice span {font-size:1.13rem}
 
 @media (hover:hover) {
   #streetScene :is(#streetExit,#streetCinema,#streetEnd button,#cafeDoor):hover {background:#23474a;border-color:var(--gold)}
   #streetScene :is(#streetPrev,#streetNext,#streetAuto):hover {background:#ffefcd0e}
   #streetTicket:hover .ticket-stub {background:#873620}
   #streetTicket:hover .ticket-stub svg {transform:translateX(4px)}
-  :is(#practiceScene,#partyScene):hover {background:var(--hud-hover)}
+  :is(#practiceScene,#partyScene,#moonrisePractice):hover {background:var(--hud-hover)}
 }
 @media (prefers-reduced-motion:no-preference) {
   #streetScene[open] :is(.street-top,#streetDialogue,#streetEnd) {animation:arrive .32s ease-out}
