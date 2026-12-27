@@ -1,5 +1,7 @@
 // Moonrise is a self-contained practice build. Keep its offline copy portable.
 // Fail on bundle drift instead of shipping partial instructions about saves.
+import { createJournal } from '../src/journal.js';
+
 export function hostedPractice(scene) {
   function replaceOnce(marker, replacement) {
     if (scene.split(marker).length !== 2) throw new Error('Expected one Moonrise marker: ' + marker);
@@ -92,5 +94,13 @@ export function hostedPractice(scene) {
     'Opening a copy replaces this practice session. Download a copy to keep your changes. Reopen Moonrise copies here. The regular town cannot load the club.');
   replaceOnce('Town save downloaded. Use Load save to restore it.', 'Practice copy downloaded. Reopen it here at Moonrise.');
   replaceOnce('Town loaded. Time is paused.', 'Temporary copy opened. Time is paused. Autosave is off.');
+  // Share the turn clock and transcript renderer with the regular town.
+  const chats = scene.match(/function bx\(t,e\)\{if\(e\.conversationList[\s\S]*?(?=function vx\()/);
+  if (!chats) throw new Error('Expected the Moonrise Chats renderer');
+  replaceOnce(chats[0], `const liveJournal=(${createJournal})(Ei);
+    function bx(t,e){liveJournal.chats(t,e.conversationList)}`);
+  replaceOnce('for(let P of J.lines){let $=wi(I,"p");wi($,"strong",P.speaker),wi($,"span",P.text)}',
+    'liveJournal.exchange(t,J,I,te.firstElementChild);');
+  replaceOnce('function de(J){let pe=u.update();', 'function de(J){liveJournal.update(t);let pe=u.update();');
   return scene;
 }

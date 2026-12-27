@@ -1,3 +1,4 @@
+import { journal } from './journal.js';
 import { incidentUI } from "./incident-ui.js";
 import { highlights } from "./ledger.js";
 import { drawResidentPortrait as drawPortrait } from './diorama/portrait.js';
@@ -125,18 +126,14 @@ export function initStories(state, selectPerson, notify) {
     const p = find(m.personId);
     if (p) drawPortrait(part(head,'canvas'),p,m.mood);
     const info = part(head,'div');
-    part(info,'small',labels[m.kind]+' · Day '+m.day+' · '+formatHour(m.hour));
+    const stamp = part(info,'small',labels[m.kind]+' · Day '+m.day+' · '+formatHour(m.hour));
     part(info,'strong',m.title);
     part(card,'p',m.detail);
     if (m.line) part(card,'blockquote',(feelings[m.mood] || 'Reaction')+' · “'+m.line+'”');
     if (m.lines?.length) {
       const transcript = part(card,'details',null,'exchange');
       part(transcript,'summary','Read conversation');
-      for (const line of m.lines) {
-        const row = part(transcript,'p');
-        part(row,'strong',line.speaker);
-        part(row,'span',line.text);
-      }
+      journal.exchange(state, m, transcript, stamp);
       transcript.addEventListener('toggle',()=>{
         if (transcript.open && !m.read && filter.value!=='unread') read(m);
       });
@@ -260,6 +257,7 @@ export function initStories(state, selectPerson, notify) {
     }
   }
   function update(now) {
+    journal.update(state);
     const activeCase = incidents.update();
     if (now - lastCheck < 100 && now >= lastCheck && state.moments[0] === last && !dirty) return;
     lastCheck = now;
