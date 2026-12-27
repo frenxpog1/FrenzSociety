@@ -1,12 +1,15 @@
+import { drawResidentPortrait } from "./diorama/portrait.js";
+import { createPeople } from "./people.js";
 import {
-  refitInspection, zoomWorld, resetCamera, toggleLabels, toggleInteriors,
+  refitInspection, zoomWorld, resetCamera, visitDistrict, toggleLabels, toggleInteriors,
   focusBuilding, stopFollowing, cancelConstruction, returnView
 } from "./world.js";
 import { viewSpeed } from "./observation.js";
 import { renderCatalog } from "./diorama/catalog.js";
+import { initResidentSearch } from "./resident-filter.js";
 
 const $ = selector => document.querySelector(selector);
-const panels = {person:"Profile", building:"Building", residents:"Residents", town:"Town", build:"Build", journal:"Journal", settings:"Settings"};
+const panels = {scenes:"Scenes",person:"Profile", building:"Building", residents:"Residents", town:"Town", build:"Build", journal:"Journal", settings:"Settings"};
 let previousFocus;
 
 export function openPanel(name) {
@@ -34,6 +37,7 @@ export function exitCinema(state) {
   document.body?.classList.remove("cinematic");
 }
 export function initUI(state) {
+  initResidentSearch();
   const drawer = $("#drawer"), jump = $(".time-jump"), layers = $(".map-options");
   function close() {
     if (drawer.hidden) return;
@@ -56,15 +60,42 @@ export function initUI(state) {
       else openPanel(button.dataset.panel);
     })
   );
+  // The cast belongs to the practice scenes. A long-running town may have
+  // different names, different jobs or no surviving founding residents.
+  let cast;
+  $('[data-panel="scenes"]').addEventListener("click",()=>{
+    if (cast || drawer.hidden) return;
+    cast = createPeople(15);
+    document.querySelectorAll("[data-cast]").forEach(link=>{
+      const person = cast[Number(link.dataset.cast)-1];
+      const key = new URL(link.href).searchParams.get("scene");
+      const status = {patrol:"On Patrol",transport:"On Patrol",kitchen:"Working",memorial:"Mourning",wedding:"Getting Married"}[key];
+      drawResidentPortrait(link.querySelector("canvas"),{...person,status:status || "At home",
+        ageDays:key==="memorial" ? 76*365 : person.ageDays},key==="call" ? "nervous" : null);
+    });
+  });
   $("#closeDrawer").addEventListener("click",close);
   $("#backResidents").addEventListener("click",()=>openPanel("residents"));
   $("#zoomIn").addEventListener("click",()=>zoomWorld(1.2));
   $("#zoomOut").addEventListener("click",()=>zoomWorld(1/1.2));
+  function closeMap() {
+    layers.open = false;
+    layers.querySelector("summary")?.focus({preventScroll:true});
+  }
+  $("#closeMap").addEventListener("click",closeMap);
   function home() {
     close();
     layers.open = false;
     resetCamera();
     $("#worldCanvas")?.focus();
+  }
+  for (const id of ["showTown","showQuay","showGarden","showMill","showHomes","showMarket","showCourt","showFootball","showBarangay"]) {
+    $("#"+id).addEventListener("click",()=>{
+      cancelConstruction();
+      close();
+      layers.open = false;
+      visitDistrict(id);
+    });
   }
   $("#resetCamera").addEventListener("click",home);
   $("#backToTown").addEventListener("click",home);
@@ -88,7 +119,12 @@ export function initUI(state) {
     jump.open = false;
     jump.querySelector("summary").focus();
   }));
-  layers.addEventListener("toggle",()=>{if(layers.open) { close(); jump.open=false; }});
+  layers.addEventListener("toggle",()=>{
+    if (!layers.open) return;
+    close();
+    jump.open = false;
+    $(".map-options-panel").scrollTop = 0;
+  });
   jump.addEventListener("toggle",()=>{if(jump.open) layers.open=false;});
   const speed = $("#speedSelect");
   document.querySelectorAll("[data-speed]").forEach(button=>{
@@ -134,6 +170,14 @@ export function initUI(state) {
       return;
     }
     if (e.target.closest("input,select,textarea") || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.code==="KeyM" && !e.repeat && !state.cinematic) {
+      if (layers.open) closeMap();
+      else {
+        close();
+        layers.open = true;
+        $("#miniMap").focus({preventScroll:true});
+      }
+    }
     if (e.code==="KeyC" && !e.repeat) cinema(!state.cinematic);
     if (e.key==="Home" && !state.buildMode && !drawer.contains(e.target)) {
       e.preventDefault();

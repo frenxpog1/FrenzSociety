@@ -1,8 +1,10 @@
 import { journal } from './journal.js';
+import { canFish, goFishing, atPier } from "./fishing.js";
 import { reactionFor } from './moments.js';
 import { feelings, speakerFor } from './dialogue.js';
 import { drawResidentPortrait as drawPortrait } from "./diorama/portrait.js";
 import { renderResidentHistory } from "./resident-history.js";
+import { filterResidents } from "./resident-filter.js";
 import { urgentNeed } from "./ledger.js";
 import { followResident, locateResident } from './world.js';
 import { personTargets } from './spaces.js';
@@ -10,7 +12,7 @@ import { residentActivity } from './activities.js';
 import { mountWorld } from './world.js';
 // Rendering and UI updates
 import { buildings, gameConfig, jobs } from './constants.js';
-import { formatHour, clamp } from './utils.js';
+import { clamp, stationTime } from './utils.js';
 import { getPerson } from './people.js';
 import { relationshipSummary, getRelationshipEntries } from './relationships.js';
 import { buildingOccupancy, homeOccupancy } from './simulation.js';
@@ -28,14 +30,15 @@ export function renderStats(state, els) {
     ? Math.round(alive.reduce((total, person) => total + person.happiness, 0) / alive.length)
     : 0;
   const couples = Object.values(state.relationships).filter((relation) => relation.couple).length;
-  const night = state.hour >= 19 || state.hour < 6;
+  const night = state.hour >= 18 || state.hour < 6;
+  document.querySelector('body').classList.toggle('town-night', night);
   document.querySelector('#sunIcon').style.display = night ? 'none' : '';
   document.querySelector('#moonIcon').style.display = night ? 'block' : 'none';
   document.querySelector('#hudResidents').textContent = alive.length;
   document.querySelector('#hudMood').textContent = averageHappiness + '%';
   document.querySelector('#hudTreasury').textContent = '$' + Math.floor(state.townTreasury).toLocaleString("en-US");
   els.dayLabel.textContent = `Day ${state.day}`;
-  els.timeLabel.textContent = formatHour(state.hour);
+  els.timeLabel.textContent = stationTime(state).label;
   els.aliveStat.textContent = alive.length;
   els.housedStat.textContent = alive.filter((person) => person.homeId).length;
   els.employedStat.textContent = alive.filter((person) => person.job).length;
@@ -89,6 +92,7 @@ function showPortrait(canvas, person, mood) {
   portraitObserver.observe(canvas);
 }
 
+const jobName = p => p.job?.title === "Bus Driver" ? "Jeepney driver" : p.job?.title;
 export function renderPeopleList(state, els, selectPersonFn) {
   portraitObserver?.disconnect();
   els.peopleList.innerHTML = "";
@@ -102,8 +106,9 @@ export function renderPeopleList(state, els, selectPersonFn) {
         <span class="resident-action"></span>
         <small></small>
       </span>`;
-    const job = person.isChild ? "Child" : person.job?.title ?? "Job seeker";
-    const need = person.jailHoursRemaining > 0 ? "In jail" : urgentNeed(person);
+    const job = person.isChild ? "Child" : jobName(person) ?? "Job seeker";
+    card.dataset.search = (person.name + " " + (person.alive ? job + " " + (person.job?.title || "") : "Deceased")).toLowerCase();
+    const need = person.jailHoursRemaining > 0 ? (person.status==="Arrested" ? "In custody" : "In jail") : urgentNeed(person);
     card.querySelector("strong").textContent = person.name;
     card.querySelector(".resident-action").textContent = residentActivity(state,person);
     card.querySelector("small").textContent = person.alive ? job + " · " + need : "Deceased";
@@ -112,6 +117,7 @@ export function renderPeopleList(state, els, selectPersonFn) {
     card.addEventListener("click", () => selectPersonFn(person.id));
     els.peopleList.appendChild(card);
   }
+  filterResidents();
 }
 
 export function renderDetails(state, els, openFriendModalFn) {
@@ -127,53 +133,63 @@ export function renderDetails(state, els, openFriendModalFn) {
   const summary = relationshipSummary(state.people, state.relationships, person);
   const ageYears = Math.floor(person.ageDays / 365);
   
-  // Get parent info for children
-  let parentInfo = "";
-  if (person.isChild && person.parentAId && person.parentBId) {
-    const parentA = state.people.find(p => p.id === person.parentAId);
-    const parentB = state.people.find(p => p.id === person.parentBId);
-    if (parentA && parentB) {
-      parentInfo = `<div class="detail-line"><span>Parents</span><strong>${parentA.name} & ${parentB.name}</strong></div>`;
-    }
-  }
-  
-  const mood = reactionFor(state,person.id)?.mood || speakerFor(state,person.id)?.mood;
+  const parents = [person.parentAId,person.parentBId].map(id => state.people.find(p=>p.id===id)?.name).filter(Boolean);
+  const mood = reactionFor(state,person.id)?.mood || speakerFor(state,person.id)?.mood ||
+    (person.status === "Mourning" ? "sad" : person.status === "Getting Married" ? "happy" : null);
+  const role = person.isChild ? "Child" : jobName(person) ?? "Job seeker";
+  const field = (name,value) => `<div class="detail-line"><span>${name}</span><strong>${value}</strong></div>`;
+  const needs = [["hunger","Hunger"],["energy","Energy"],["happiness","Happiness"]].map(([key,name]) =>
+    `<div><span>${name}</span><strong>${Math.round(person[key])}%</strong>
+      <div class="meter ${key}"><span style="width:${person[key]}%"></span></div></div>`).join("");
+  const job = !person.isChild && person.job;
+  const required = job && jobs.find(j=>j.name===job.title)?.daysToPromote;
+  const fishingButton = `<button class="fish-trip" id="goFishing" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16Q7 4 18 9l4-3-1 5 1 5-5-2Q9 20 3 16Zm6-4h.1M11 9q3 2 2 6M3 20q3 2 6 0t6 0 6 0"/></svg>
+      Go fishing at the mill</button>`;
   els.personDetails.className = "person-details";
   els.personDetails.innerHTML = `
-    <div class="profile-identity"><canvas class="profile-portrait" aria-hidden="true"></canvas><div><div class="detail-name">${person.name}</div><p>${person.isChild ? "Child" : person.job?.title ?? "Resident"}</p></div></div>
-    ${person.alive?'<div class="profile-actions"><button id="followResident">Follow resident</button><button id="locateResident">Find on map</button></div>':''}
-    <div class="detail-line"><span>Status</span><strong id="liveActivity">${residentActivity(state,person)}</strong></div>
-    <div class="detail-line" id="liveMoodRow" ${mood?'':'hidden'}><span>Feeling</span><strong id="liveMood">${feelings[mood] || ''}</strong></div>
+    <div class="profile-identity">
+      <canvas class="profile-portrait" aria-hidden="true"></canvas>
+      <div><div class="detail-name">${person.name}</div><p>${role} · ${ageYears}</p>
+        <strong id="liveActivity">${residentActivity(state,person)}</strong></div>
+    </div>
+    ${person.alive ? `
+      <div class="profile-actions"><button id="followResident">Follow resident</button><button id="locateResident">Find on map</button></div>
+      ${canFish(state,person,buildings) ? fishingButton : ""}
+      <div class="profile-needs">${needs}</div>
+      <div class="detail-line" id="liveMoodRow" ${mood?'':'hidden'}><span>Feeling</span><strong id="liveMood">${feelings[mood] || ''}</strong></div>
+      ${field("Destination",atPier(person) ? "Mill pond" : location?.name ?? "Unknown")}
+      ${person.sick ? field("Health",`Sick for ${person.sickHours} hours`) : ""}
+      ${person.jailHoursRemaining > 0 ? field("Jail time",person.jailHoursRemaining+" hours left") : ""}` : ""}
     <div id="residentHistory" hidden></div>
-    <div class="detail-line"><span>Age</span><strong>${ageYears} ${person.isChild ? '(Child)' : ''}</strong></div>
-    ${parentInfo}
-    <div class="detail-line"><span>Home</span><strong>${home?.name ?? "None"}</strong></div>
-    <div class="detail-line"><span>Destination</span><strong>${location?.name ?? "Unknown"}</strong></div>
-    ${!person.isChild ? `<div class="detail-line"><span>Money</span><strong>${Math.floor(person.money)}</strong></div>` : ''}
-    <div class="detail-line"><span>Gender</span><strong>${person.gender}</strong></div>
-    ${!person.isChild ? `<div class="detail-line"><span>Partner</span><strong>${summary.partner?.name ?? "None"}</strong></div>` : ''}
-    ${!person.isChild ? `<div class="detail-line"><span>Best Friend</span><strong>${summary.bestFriend ? `${summary.bestFriend.person.name} (${summary.bestFriend.relation.friendship})` : "None"}</strong></div>` : ''}
-    <div class="detail-line"><span>Job</span><strong>${person.isChild ? 'Too young to work' : (person.job?.title ?? "Unemployed")}</strong></div>
-    ${!person.isChild && person.job ? `<div class="detail-line"><span>Wage</span><strong>$${person.job.wage}/hour</strong></div>` : ''}
-    ${!person.isChild && person.job && person.job.nextPromotion ? `<div class="detail-line"><span>Days Worked</span><strong>${person.daysWorked || 0}/${jobs.find(j => j.name === person.job.title)?.daysToPromote || '?'} (Next: ${person.job.nextPromotion})</strong></div>` : ''}
-    ${!person.isChild && person.job && !person.job.nextPromotion ? `<div class="detail-line"><span>Rank</span><strong>Highest rank</strong></div>` : ''}
-    <div class="detail-line"><span>Health</span><strong>${person.sick ? `Sick for ${person.sickHours} hours` : "Healthy"}</strong></div>
-    ${person.jailHoursRemaining > 0 ? `<div class="detail-line"><span>Jail Time</span><strong style="color: #ff4444;">${person.jailHoursRemaining} hours remaining</strong></div>` : ''}
-    ${!person.isChild && person.robberyConfidence > 0 ? `<div class="detail-line"><span>Robbery Confidence</span><strong style="color: #ff8800;">${person.robberyConfidence}/20</strong></div>` : ''}
-    <div class="detail-line"><span>Trait</span><strong>${person.trait}</strong></div>
-    <div class="detail-line"><span>Skill</span><strong>${person.skill}</strong></div>
-    <div class="detail-line"><span>Hunger</span><strong>${Math.round(person.hunger)}%</strong></div>
-    <div class="meter hunger"><span style="width: ${person.hunger}%"></span></div>
-    <div class="detail-line"><span>Energy</span><strong>${Math.round(person.energy)}%</strong></div>
-    <div class="meter energy"><span style="width: ${person.energy}%"></span></div>
-    <div class="detail-line"><span>Happiness</span><strong>${Math.round(person.happiness)}%</strong></div>
-    <div class="meter happiness"><span style="width: ${person.happiness}%"></span></div>
-    ${!person.isChild ? `<div class="detail-line"><span>Depressed Hours</span><strong>${person.depressedHours}</strong></div>` : ''}
-    ${!person.isChild ? `<button id="openFriendModal" class="wide-button" type="button">View Friends (${summary.friendCount})</button>` : ''}
+    <h3>Home and friends</h3>
+    ${field("Home",home?.name ?? "None")}
+    ${parents.length ? field("Parents",parents.join(" &amp; ")) : ""}
+    ${person.isChild ? "" : field("Partner",summary.partner?.name ?? "None")}
+    ${field("Best friend",summary.bestFriend ? `${summary.bestFriend.person.name} · ${summary.bestFriend.relation.friendship}` : "None")}
+    ${!person.isChild ? `<button id="openFriendModal" class="wide-button" type="button">View friends (${summary.friendCount})</button>` : ''}
+    <h3>About ${person.name}</h3>
+    ${field("Gender",person.gender)}
+    ${field("Trait",person.trait)}
+    ${field("Skill",person.skill)}
+    ${person.alive && !person.sick ? field("Health","Healthy") : ""}
+    ${person.depressedHours ? field("Hours feeling low",person.depressedHours) : ""}
+    ${person.robberyConfidence ? field("Robbery confidence",person.robberyConfidence+"/20") : ""}
+    ${!person.isChild ? `<h3>Work and money</h3>
+      ${field("Money","$"+Math.floor(person.money))}
+      ${job ? field("Shift",job.starts+":00 – "+job.ends+":00") + field("Wage","$"+job.wage+"/hour") : ""}
+      ${job && job.nextPromotion ? field("Next role",job.nextPromotion) + field("Days worked",(person.daysWorked || 0)+" / "+(required ?? "—")) : job ? field("Rank","Highest rank") : ""}` : ""}
   `;
 
   renderResidentHistory(els.personDetails.querySelector("#residentHistory"),state,person);
   showPortrait(els.personDetails.querySelector(".profile-portrait"),person,mood);
+  els.personDetails.querySelector('#goFishing')?.addEventListener('click',()=>{
+    if (!goFishing(state,person,buildings)) return;
+    document.querySelector('#closeDrawer').click();
+    followResident(person.id);
+    state.walkAlong = false;
+    if (!state.running) els.toggleRun.click();
+  });
   document.querySelector('#followResident')?.addEventListener('click',()=>{followResident(person.id);document.querySelector('#closeDrawer').click();});
   document.querySelector('#locateResident')?.addEventListener('click',()=>{locateResident(person.id);document.querySelector('#closeDrawer').click();});
   if (!person.isChild) {

@@ -1,9 +1,9 @@
 // Presentation follows the encounter clock: pausing freezes fear, recoil and smoke.
 import { toPixels } from './layout.js';
-import { crimeDirective } from './crime.js';
+import { crimeDirective, shotAge } from './crime.js';
 import { characterAppearance, weaponGrip } from './characters.js';
 import { oval, rounded, stroke } from './paint.js';
-export const shotPulse = c => c.phase==='confront' && !!c.shotBy && c.elapsed<.13;
+export const shotPulse = c => shotAge(c)<.13;
 function bubble(ctx,m,label,color='#f2d79b') {
   const p=toPixels(m);
   ctx.font='600 9px Inter, system-ui';ctx.textAlign='center';
@@ -23,7 +23,7 @@ export function drawCrimeEffects(ctx,state) {
     else if(c.phase==='aftermath') bubble(ctx,r,['arrested','robber-down'].includes(c.outcome)?'Stopped':`+$${c.amount}`);
     else if(c.phase==='respond'&&o)bubble(ctx,o,'Police! Stop!','#b4d5ec');
     else if(['threat','confront'].includes(c.phase))bubble(ctx,v,'Help!');
-    if(c.shotBy && c.phase==='confront' && c.elapsed<.8) {
+    if(shotAge(c)<.8) {
       const shooter=state.people.find(p=>p.id===c.shotBy),m=state.motion[c.shotBy],hit=state.motion[c.shotTarget];
       if(shooter&&m&&hit) {
         const directive=crimeDirective(state,shooter),g=weaponGrip(directive?.target.facing||m.facing||'south');
@@ -36,7 +36,7 @@ export function drawCrimeEffects(ctx,state) {
           ctx.lineTo(4,2);ctx.lineTo(5,5);ctx.lineTo(-1,2);ctx.closePath();ctx.fillStyle='#ffdc7a';ctx.fill();
           oval(ctx,1,0,2.5,1.6,'#fff6d5');ctx.restore();
         }
-        const t=c.elapsed/.8;
+        const t=shotAge(c)/.8;
         oval(ctx,x+Math.cos(g.angle)*t*7,y-t*10,1+t*4,1+t*3,`rgba(211,222,219,${(1-t)*.45})`);
       }
     }

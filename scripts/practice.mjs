@@ -185,24 +185,60 @@ export function hostedPractice(scene) {
       return high >= low ? y - fe(y-lift, low, high) : lift;
     }
     ` + follow);
+  // Changing orientation changes the zoom limit. A selection made in
+  // landscape must get the portrait framing back before its first paint.
+  const observe = 'new ResizeObserver(()=>qa(!0))';
+  replaceOnce(observe, `new ResizeObserver(()=>{
+      const wide=He>540 && ze<=540;
+      const standard=Math.abs(Ne-Math.min(He<600?1.45:2.4,On()*8))<.001;
+      qa(true);
+      if ($e || !se?.followId || se.cinematic || se.activeChat?.placeId!==nn ||
+          wide===(He>540 && ze<=540) || !document.querySelector("#drawer").hidden) return;
+      const motion=se.motion[se.followId];
+      if (motion?.pose!=="lounge" && motion?.pose!=="dance") return;
+      if (standard) {
+        Le.zoom=fe((He<600?1.45:2.4)/On(),1,8);
+        qa();
+      }
+      panToGuest(motion,se.followId);
+    })`);
   replaceOnce('i&&(ro(i.x*Rt/100,i.y*Tt/100),Si())',
-    `if(i){
+    'if(i) panToGuest(i,t)');
+  replaceOnce(follow, `function panToGuest(i,t){
       const person=En(se.people,t);
-      // Start on the same vertical target as phone tracking. Otherwise
-      // the first frames ease through the room reserved for speech.
-      if (!$e && He<=540 && person?.locationId===nn && se.activeChat?.placeId===nn)
+      if (!$e && (He<=540 || ze<=540) && person?.locationId===nn && se.activeChat?.placeId===nn)
         refreshFollowCard();
       const lift=boothLift(i,person,0);
       ro(boothFollowX(i,person),i.y*Tt/100);
       Le.y-=lift;
       Si()
-    }`);
+    }
+    ` + follow);
   replaceOnce('let a=Q0(s.x*Rt/100,s.y*Tt/100,10),l=document.querySelector("#drawer")',
     'let a=Q0(boothFollowX(s,r),s.y*Tt/100,10),l=document.querySelector("#drawer")');
 
   replaceOnce('!se.cinematic&&c?Math.min(65,ze*.1):0',
     '!se.cinematic&&c?boothLift(s,r,Math.min(65,ze*.1)):0');
 
+  // Rotation changes the canvas scale immediately. Compose the two seats
+  // before projecting the residents so the speaker survives viewport culling.
+  const flat = 'function G5(t){';
+  replaceOnce(flat, `function frameBooth() {
+      if (He <= 540 || ze > 540 || Ne > 2.4 || !se.followId || se.cinematic ||
+          se.activeChat?.placeId !== nn || !document.querySelector("#drawer").hidden) return;
+      const card = document.querySelector("#followCard");
+      if (card.hidden || !card.classList.contains("booth")) return;
+      const club = Ga(nn);
+      if (!club) return;
+      const center = ur(club.x*Rt/100,club.y*Tt/100);
+      const bounds = card.getBoundingClientRect();
+      // Reserve the DJ halo above and both guests' feet below. A single
+      // composition keeps the conversation still when the speaker changes.
+      const y = Math.max(84*Ne + 4, Math.min(ze/2 - 12, bounds.top - 37*Ne));
+      Le.x += He/2 - center.x;
+      Le.y += y - center.y;
+    }
+    ` + flat + 'frameBooth();');
   const resize = 'function qa(t=!1){if(!tt)return;';
   replaceOnce(resize, resize + 'clubFrame.resize();');
   replaceOnce('Le.y=fe(Le.y,-e,e)', 'Le.y=fe(Le.y,clubFrame.lowerLimit(-e),e)');

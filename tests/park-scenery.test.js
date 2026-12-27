@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildings } from "../src/constants.js";
 import { occupiedLots } from "../src/diorama/scene.js";
-import { buildLandscape } from "../src/diorama/landscape.js";
+import { turnMill } from "../src/diorama/mill.js";
+import { buildLandscape, overlapsMill } from "../src/diorama/landscape.js";
 import { buildPaths } from "../src/diorama/terrain.js";
 import { makeKit } from "../src/diorama/kit.js";
 import { placementIssue, toPixels, toPercent } from "../src/layout.js";
@@ -51,4 +52,48 @@ test("the Park Street shelter is by the real stop and yields to a new home", () 
   const lot = { id: "extra", type: "home", ...toPercent(1000, 802) };
   assert.equal(placementIssue(lot, buildings), null);
   assert.deepEqual(signs([...buildings, lot]), []);
+});
+
+test("the mill and its wildlife retire together when a valid lot replaces either bank", () => {
+  const draw = (town) => {
+    const kit = makeKit({}), mill = makeKit({});
+    kit.sign = () => {};
+    const ponds = buildLandscape(kit, town, buildPaths(kit, town), mill);
+    const geometry = mill.finish().children;
+    const water = geometry.some(mesh => mesh.geometry.name === "Mill race");
+    assert.equal(water, ponds.some(pond => pond.mill));
+    return water;
+  };
+  assert.equal(draw(buildings), true);
+  for (const [x, z] of [[900, 600], [910, 800], [1220, 800]]) {
+    const lot = { id: "new", type: "home", ...toPercent(x, z) };
+    assert.equal(placementIssue(lot, buildings), null);
+    assert.equal(overlapsMill(lot), x < 1000);
+    assert.equal(overlapsMill({ ...lot, issue: "building" }), false);
+    assert.equal(draw([...buildings, lot]), !overlapsMill(lot));
+  }
+  assert.equal(overlapsMill(null), false);
+});
+
+test("wheel and ripples use the town clock and reuse their instance buffers", () => {
+  const kit = makeKit({}, true);
+  function draw(time) {
+    kit.start();
+    turnMill(kit, time);
+    const meshes = kit.finish().children;
+    return meshes.map(mesh => {
+      const matrix = mesh.instanceMatrix.array.slice(0, mesh.count * 16);
+      assert.ok(matrix.every(Number.isFinite));
+      return { id: mesh.id, matrix };
+    });
+  }
+  const first = draw(0);
+  assert.ok(first.length);
+  assert.deepEqual(draw(0), first);
+  const moving = draw(.5);
+  for (const [i, batch] of moving.entries()) {
+    assert.equal(batch.id, first[i].id);
+    assert.notDeepEqual(batch.matrix, first[i].matrix);
+  }
+  assert.deepEqual(draw(.5), moving);
 });

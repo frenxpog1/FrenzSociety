@@ -124,6 +124,6 @@ export function drawStreetDetails(ctx) {
     rounded(ctx,x-80,y-86,36,6,1,'#52796b');
     text(ctx,y===470?'WILLOW AVE':'PARK ST',x-62,y-81.5,3.1,'#eff0de',600);
     rounded(ctx,x-76,y-79,28,5,1,'#638778');
-    text(ctx,x===760?'CREEK RD':'GARDEN RD',x-62,y-75.2,2.7,'#f1f1df',550);
+    text(ctx,x===760?'CREEK RD':'GARDEN RD',x-62,y-75.2,2.7,'#f1f1df',600);
   }
 }

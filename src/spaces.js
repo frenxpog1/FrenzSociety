@@ -1,3 +1,6 @@
+import { atPier, fishingTarget } from "./fishing.js";
+import { clubTarget } from "./nightlife.js";
+import { bakeryTarget, havingBread, orderingBread } from "./bakery.js";
 // Shared dimensions and interaction points keep furniture, navigation and poses aligned.
 export const WORLD = { width: 2300, height: 1600 };
 export function roomSize(building) {
@@ -11,6 +14,7 @@ export function roomSize(building) {
       jail: [142, 110],
       hospital: [164, 118],
       casino: [150, 112],
+      club: [172, 124],
       church: [144, 110],
       square: [152, 100],
       graveyard: [134, 100],
@@ -58,6 +62,8 @@ export const cafe = {
 };
 export function workKind(person, building) {
   if (!person.alive) return "dead";
+  // Escorting officers do not occupy or reshuffle the prisoners' places.
+  if (building.type === "jail" && person.jailHoursRemaining) return "detainee";
   if (person.mealOrder) return "meal";
   const status = person.status.toLowerCase();
   if (status === 'working to maintain the square') return 'sweeping';
@@ -83,7 +89,8 @@ export function cafeQueue(occupants) {
   // People already at the counter get positions before customers still travelling.
   return ['queued','walking'].flatMap(stage=>occupants.filter(p=>p.alive && p.mealOrder?.stage===stage));
 }
-export function getLocalTarget(person, building, occupants) {
+export function getLocalTarget(person, building, occupants, gathering) {
+  if (building.type === "club") return clubTarget(person);
   const kind = workKind(person, building);
   const peers = occupants.filter((p) => workKind(p, building) === kind);
   const index = Math.max(
@@ -162,10 +169,12 @@ export function getLocalTarget(person, building, occupants) {
       pose: "sleeping",
     };
   if (building.type === "square") {
+    const point = bakeryTarget(person, occupants);
+    if (point) return point;
     // Paired standing places around the fountain, clear of the water and benches.
-    const guests = occupants.filter(p=>!['Driving the town bus','On Patrol'].includes(p.status));
+    const guests = occupants.filter(p=>!p.fishing && !['Driving the town bus','On Patrol',orderingBread,havingBread].includes(p.status));
     const slot = Math.max(0,guests.findIndex(p=>p.id===person.id));
-    const pairs = [[-11,39],[11,39],[-43,13],[-44,-9],[44,-9],[43,13],[-11,-40],[11,-40]];
+    const pairs = [[-11,39],[11,39],[44,-9],[43,13],[-43,13],[-44,-9],[-11,-40],[11,-40]];
     const [x,y] = pairs[slot%8];
     const ring = 1 + Math.floor(slot/8)*0.26;
     return {x:x*ring,y:y*ring,facing:'south',pose:kind};
@@ -187,13 +196,28 @@ export function getLocalTarget(person, building, occupants) {
       facing: "south",
       pose: "idle",
     };
-  if (building.type === "church")
-    return {
-      x: -44 + (index % 5) * 22,
-      y: -7 + Math.floor(index / 5) * 24,
-      facing: "north",
-      pose: "sitting",
-    };
+  if (building.type === "church") {
+    const couple = gathering?.subjectIds.indexOf(person.id) ?? -1;
+    if (couple !== -1) return {x:couple ? 9 : -9, y:-20, facing:couple ? "west" : "east", pose:"idle"};
+    // Keep the runner clear. Fill the two real pews in each row before
+    // offering standing room by the windows.
+    const invited = gathering?.guestIds.indexOf(person.id) ?? -1;
+    const others = occupants.filter(p => !gathering?.guestIds.includes(p.id) && !gathering?.subjectIds.includes(p.id));
+    const seat = invited >= 0 ? invited : (gathering?.guestIds.length || 0) + others.indexOf(person);
+    if (seat < 12) return {x:[-26,26,-44,44][seat%4], y:-7 + Math.floor(seat/4)*24, facing:"north", pose:"sitting"};
+    if (seat < 18) return {x:seat%2 ? 61 : -61, y:-4 + Math.floor((seat-12)/2)*21, facing:"north",pose:"idle"};
+    return {x:-45+18*((seat-18)%6), y:65 + Math.floor((seat-18)/6)*13, facing:"north",pose:"idle"};
+  }
+  if (building.type === "graveyard" && person.status === "Mourning") {
+    // The middle west grave is at (-27,-3). Stand in the paths on either
+    // side of the slab, with additional mourners along the central walk.
+    // Keep the spot behind the next headstone free until the paths fill up.
+    const spots = [[-12,-7,"west"],[1,6,"west"],[-39,0,"east"],[-12,7,"west"],
+      [-39,-12,"east"],[0,-8,"west"],[-27,12,"north"],[-50,12,"north"],[-12,-21,"west"],
+      [1,-22,"west"],[-11,22,"north"],[1,20,"north"],[-9,36,"north"],[4,36,"north"]];
+    const [x,y,facing] = spots[gathering?.guestIds.indexOf(person.id) ?? index] || spots[0];
+    return {x,y,facing,pose:"idle"};
+  }
   return {
     x: -w * 0.25 + (index % 4) * 18,
     y: h * 0.25 + Math.floor(index / 4) * 17,
@@ -211,7 +235,11 @@ export function personTargets(state, buildings) {
   const result = {};
   for (const b of buildings)
     for (const p of groups.get(b.id) || []) {
-      const point = getLocalTarget(p, b, groups.get(b.id));
+      if (atPier(p)) {
+        result[p.id] = fishingTarget();
+        continue;
+      }
+      const point = getLocalTarget(p, b, groups.get(b.id), state.gatherings?.find(g => g.placeId === b.id));
       result[p.id] = {
         ...point,
         x: Math.min(98,Math.max(2,b.x + (point.x / WORLD.width) * 100)),

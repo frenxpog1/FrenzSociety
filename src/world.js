@@ -1,19 +1,29 @@
+import { packAt, onLanding } from "./fishing.js";
+import { clubPlayer } from "./club-audio.js";
+import { drawClub, drawClubDecks, drawClubEntrance } from "./club-art.js";
+import { clubOpen, CLUB_ID, loungePartner } from "./nightlife.js";
+import { hasArrived, worldDistance } from "./movement.js";
 import { streetSubject, viewSpeed, followStep } from "./observation.js";
 import { drawResidentPortrait } from "./diorama/portrait.js";
+import { journalFrame } from "./journal-frame.js";
 import { storyBubbles } from './bubbles.js';
 import { reactionFor } from './moments.js';
 import { feelings, speakerFor } from './dialogue.js';
 import { miniMap } from "./diorama/minimap.js";
-import { createScene } from "./diorama/scene.js";
+import { drawClock } from "./hud/instruments.js";
+import { createScene, parkStreet } from "./diorama/scene.js";
 import { ground, project, viewPitch } from "./diorama/projection.js";
 import { drawOverlay } from "./diorama/overlay.js";
+import { dunkLine, dunkMotion } from "./diorama/dunk.js";
+import { footballLine, footballMotion } from "./diorama/football-motion.js";
 import { crimeDirective, encounterFor } from "./crime.js";
 import { drawCrimeEffects, shotPulse } from "./crime-art.js";
 import { travelMode, patrolBeam } from "./resident-behavior.js";
-import { worldDistance } from "./movement.js";
 import { drawRoomActivity, drawRoomForeground } from "./scene-details.js";
 import { drawLighting } from "./lighting.js";
-import { drawEnvironment, drawVehicle } from "./streets.js";
+import { drawEnvironment, drawVehicle, drawPatrolCar, patrolRiderAt } from "./streets.js";
+import { patrolView } from "./police-transport.js";
+import { marketFrontages } from "./market-plan.js";
 import { rounded, text } from "./paint.js";
 import { drawRoom, drawExterior, drawPublicSpace, drawCafeCounter, drawCafeTabletop } from "./room-art.js";
 import { drawCharacter, characterBounds } from "./characters.js";
@@ -23,7 +33,7 @@ import { buildingBounds, toPixels } from "./layout.js";
 import { buildCatalog, previewPlacement, suggestedPlacement, placementMessages } from "./construction.js";
 // The simulation owns all people, locations and time across both views.
 import { buildings } from "./constants.js";
-import { clamp } from "./utils.js";
+import { clamp, stationTime } from "./utils.js";
 const W = WORLD.width,
   H = WORLD.height;
 let canvas,
@@ -36,7 +46,7 @@ let canvas,
   scale = 1;
 let sceneryCache,
   sceneryKey = "";
-let inspectorUpdatedAt = 0;
+let inspectorUpdatedAt = 0, sampleClub, bass = null;
 const camera = { zoom: 1, x: 0, y: 0 };
 let interiors = false,
   focusedBuilding = null,
@@ -76,10 +86,18 @@ export function cameraFrame() {
 }
 // A single bookmark survives Show → Follow → Profile and manual panning.
 // It belongs to this map view only and is deliberately absent from save data.
-let bookmark = null;
+let bookmark = null, clubFrame;
+// The previous floor marker can be deliberately empty, while the profile
+// still belongs to the most recently inspected person.
+let restoredMarker;
+function floorMarker() {
+  return restoredMarker === undefined ? state.selectedId : restoredMarker;
+}
 function rememberView() {
+  clubFrame?.restore();
   if (bookmark || !canvas) return;
-  bookmark = { ...cameraFrame(), focusedBuilding, facade, interiors };
+  bookmark = { ...cameraFrame(), marker: floorMarker(), focusedBuilding, facade, interiors };
+  document.querySelector("#returnLabel").textContent = "Back";
   document.querySelector("#returnView").hidden = false;
 }
 export function returnView() {
@@ -92,6 +110,7 @@ export function returnView() {
   camera.zoom = view.zoom;
   scale = baseScale() * view.zoom;
   center(view.x, view.y);
+  if (!scene) restoredMarker = view.marker;
   bookmark = null;
   document.querySelector("#returnView").hidden = true;
   canvas.focus();
@@ -102,7 +121,7 @@ export function frameIncident(incident) {
   const from = cameraFrame();
   stopFollowing();
   clearFocus();
-  camera.zoom = clamp((scene ? 2.25 : 1.35) / baseScale(), 1, 8);
+  camera.zoom = clamp((scene ? Math.min(10,width/111,height/77) : 1.35) / baseScale(), 1, scene ? 16 : 8);
   scale = baseScale() * camera.zoom;
   const point = toPixels(incident);
   center(point.x, point.y);
@@ -110,21 +129,86 @@ export function frameIncident(incident) {
   glide(from);
   canvas.focus();
 }
+// The conversation and ordinary street visit use the same world,
+// projection and framing. The map remains directly draggable on arrival.
+function parkFrame() {
+  const desired = scene ? Math.min(height / 95, width / 78) : Math.min(height / 225, width / 150);
+  const zoom = clamp(desired / baseScale(), 1, 8);
+  const factor = zoom * baseScale();
+  const angle = viewPitch(factor);
+  const feet = height * (height < 540 ? .045 : .076);
+  const aim = scene ? ground(0, -feet / factor - 1.05 * Math.cos(angle),angle)
+    : {x:0, y:-feet/factor};
+  return {zoom, scale:factor, x:parkStreet.x + aim.x, y:parkStreet.y + aim.y};
+}
+function applyParkFrame() {
+  const frame = parkFrame();
+  camera.zoom = frame.zoom;
+  scale = frame.scale;
+  center(frame.x, frame.y);
+  constrain();
+}
+export function frameParkStreet(opening = false) {
+  if (!canvas || state.buildMode) return;
+  rememberView();
+  const from = cameraFrame();
+  stopFollowing();
+  clearFocus();
+  resize();
+  applyParkFrame();
+  glide(from,620);
+  if (opening === true) document.querySelector("#returnLabel").textContent = "Town view";
+  canvas.focus();
+}
+
+// Dialogue borrows the WebGL canvas. The live camera, zoom, tracking and
+// simulation remain untouched, even if a replay is viewed from another lot.
+export function drawParkDialogue(shot, now) {
+  if (!canvas || !width || !height) return;
+  if (!scene) {
+    // Use the real flat-map drawing path on devices without WebGL too.
+    // Preserve the live state and selection across a replay from elsewhere.
+    const live = {state, scale, focusedBuilding, visiblePeople, camera:{...camera}};
+    ctx.save();
+    try {
+      state = {...shot,cinematic:true};
+      focusedBuilding = null;
+      applyParkFrame();
+      const dpr=Math.min(devicePixelRatio||1,2);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      drawFlat(now);
+    } finally {
+      ctx.restore();
+      Object.assign(camera,live.camera);
+      ({state,scale,focusedBuilding,visiblePeople}=live);
+    }
+    return;
+  }
+  const frame = parkFrame();
+  const angle = viewPitch(frame.scale);
+  const visible = (x,z,r) => {
+    const point = project(x-frame.x,z-frame.y,0,angle);
+    return Math.abs(point.x) < width / (2*frame.scale)+r &&
+      Math.abs(point.y) < height / (2*frame.scale)+r;
+  };
+  scene.render({ state:shot, buildings, scale:frame.scale, center:frame, width, height, visible });
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+}
 export function incidentPoint(c) {
   const point = toPixels(c);
   const q = screen(point.x, point.y, 25);
   if (!scene) q.y -= 36 * scale;
-  return { x:q.x, y:q.y, width, height };
+  return { x:q.x, y:q.y, width, height, bubbles:bubbleHits };
 }
-function glide(from) {
+function glide(from,duration=320) {
   if (!scene || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   const to = cameraFrame();
-  flight = { from, to, start: performance.now() };
+  flight = { from, to, duration, start: performance.now() };
 }
 function fly(now) {
   if (!flight) return;
   const { from, to, start } = flight;
-  const t = clamp((now - start) / 320, 0, 1),
+  const t = clamp((now - start) / flight.duration, 0, 1),
     progress = t * t * (3 - 2 * t);
   camera.zoom = from.zoom * (to.zoom / from.zoom) ** progress;
   scale = baseScale() * camera.zoom;
@@ -173,6 +257,10 @@ function pickBuilding(p) {
     const tag = anchors.find((a) => Math.abs(a.x - x) < a.w / 2 && a.y >= y && a.y - 25 <= y);
     const picked = tag?.b || scene.pick(x / width, y / height);
     if (picked) return picked;
+  } else {
+    const shop = marketFrontages(buildings).find(({bounds:b}) =>
+      p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom);
+    if (shop) return shop.square;
   }
   return [...buildings].reverse().find((b) => {
     const [w, h] = roomSize(b),
@@ -180,6 +268,21 @@ function pickBuilding(p) {
     return Math.abs(pos.x - p.x) < w / 2 && Math.abs(pos.y - p.y) < h / 2;
   });
 }
+
+// A patrol car exists independently of either seat during loading and drop-off.
+// Rendering and hit testing must use the same current positions and occupants.
+function flatPatrolCars() {
+  const cars = [];
+  for (const c of state.crimeEncounters || []) {
+    const car = patrolView(state,c);
+    if (!car) continue;
+    cars.push({...car, ...toPixels(car),
+      driver:car.driverSeated && state.people.find(p=>p.id===c.officerId),
+      prisoner:car.prisonerSeated && state.people.find(p=>p.id===c.robberId)});
+  }
+  return cars;
+}
+
 function pickResident(point) {
   const tap = screen(point.x,point.y);
   const hit = bubbleHits.find(b => tap.x>=b.x && tap.x<=b.x+b.width && tap.y>=b.y && tap.y<=b.y+b.height);
@@ -203,11 +306,17 @@ function pickResident(point) {
     }
     return nearest;
   }
+  const cars = flatPatrolCars();
+  for (const car of cars) {
+    const rider = patrolRiderAt(car, point);
+    if (rider) return rider;
+  }
   return [...state.people]
-    .filter((p) => state.motion[p.id])
+    .filter((p) => state.motion[p.id] && (p.alive || encounterFor(state,p.id)))
     .sort((a, b) => state.motion[b.id].y - state.motion[a.id].y)
     .find((person) => {
       const m = state.motion[person.id];
+      if (cars.some(car=>person===car.driver || person===car.prisoner)) return false;
       if (m.vehicle==='passenger') return false;
       if (m.vehicle && Math.hypot(point.x - m.x*W/100,point.y-m.y*H/100)<(m.vehicle==='bus'?31:18)) return true;
       const atStation =
@@ -219,7 +328,7 @@ function pickResident(point) {
         atStation &&
         inside &&
         !encounterFor(state, person.id) &&
-        !["square", "graveyard"].includes(inside.type)
+        !["square", "graveyard", "club"].includes(inside.type)
       )
         return false;
       const r = characterBounds(person, atStation ? m.pose : "idle");
@@ -242,11 +351,16 @@ function constrain() {
   const limitX = Math.max(0, (W * scale - width) / 2) + width * 0.15;
   const limitY = Math.max(0, (H * scale - height) / 2) + height * 0.15;
   camera.x = clamp(camera.x, -limitX, limitX);
-  camera.y = clamp(camera.y, -limitY, limitY);
+  camera.y = clamp(camera.y, clubFrame.lowerLimit(-limitY), limitY);
+}
+function minimumZoom() {
+  if (!scene) return 0.7;
+  const [, , w, h] = districts.showTown;
+  return Math.min(0.46, Math.min(width / w, height / h) / baseScale());
 }
 function zoomAt(delta, x, y, newX, newY) {
   const anchor = atScreen(x,y);
-  camera.zoom = clamp(camera.zoom * delta, scene ? 0.46 : 0.7, 8);
+  camera.zoom = clamp(camera.zoom * delta, minimumZoom(), scene ? 22 / baseScale() : 8);
   scale = baseScale() * camera.zoom;
   const shifted = screen(anchor.x,anchor.y);
   camera.x += newX - shifted.x;
@@ -258,6 +372,7 @@ export function zoomWorld(delta, x = width / 2, y = height / 2) {
   constrain();
 }
 export function resetCamera() {
+  restoredMarker = undefined;
   bookmark = null;
   document.querySelector("#returnView").hidden = true;
   stopFollowing();
@@ -266,11 +381,40 @@ export function resetCamera() {
   camera.zoom = scene ? 1 : width < 600 ? 2.8 : 1;
   resize();
   if (scene) {
-    // Frame the fountain, vendors, bus shelter and commuter crossing together.
-    camera.zoom = Math.max(1, Math.min(1.57, width / 392));
+    // Keep the bridge, square and bus stop together across aspect ratios.
+    const fit = Math.min(width / 318, height / 372);
+    camera.zoom = clamp(fit / baseScale(), 1, 2.24);
     scale = baseScale() * camera.zoom;
-    center(1044, 716);
+    center(1072, 652);
   }
+}
+// District visits never move a resident or change their destination.
+const districts = {
+  showTown:[1110,743,2820,1650],
+  showQuay:[141,709,585,515],
+  showGarden:[2040,687,432,380],
+  showMill:[912,704,391,350],
+  showHomes:[394,1180,686,442],
+  showMarket:[1080,602,241,183],
+  showCourt:[1259,286,188,122],
+  showFootball:[1560,303,190,120],
+  showBarangay:[1976,307,219,158],
+  showExchange:[615,702,345,308],
+};
+export function visitDistrict(id) {
+  if (!canvas || !Object.hasOwn(districts,id)) return;
+  rememberView();
+  const from = cameraFrame();
+  stopFollowing();
+  clearFocus();
+  const [x,z,w,h] = districts[id];
+  const fit = !scene && id==="showTown" ? baseScale() : Math.min(width/w,height/(scene?h:h*1.32));
+  camera.zoom = clamp(fit/baseScale(),minimumZoom(),8);
+  scale = baseScale() * camera.zoom;
+  center(x,z);
+  constrain();
+  glide(from,550);
+  canvas.focus();
 }
 export function cancelConstruction() {
   if (state) state.buildMode = null;
@@ -327,11 +471,46 @@ function updateConstructionUI() {
   document.querySelector("#confirmConstruction").disabled = !!mode.issue;
   bar.dataset.valid = String(!mode.issue);
 }
-export function followResident(id) {
-  if (!state?.people.some((p) => p.id === id && p.alive)) return;
+// Use an orthographic two-shot for practice scenes. Players can keep the
+// wider framing or switch to a portrait without losing the tracked resident.
+let normalScale=1;
+export function toggleCloseup() {
+  if (!state?.followId || !scene) return;
+  const control=document.querySelector("#closer");
+  const close=control.dataset.close!=="true";
+  control.dataset.close=String(close);
+  control.setAttribute("aria-pressed",String(close));
+  if (close) normalScale=scale;
+  const factor=close?Math.min(22,width/26,height/39):normalScale;
+  camera.zoom=factor/baseScale();
+  scale=factor;
+}
+function flatBooth(person) {
+  return !scene && person?.locationId === CLUB_ID &&
+    state.motion[person.id]?.pose === "lounge" && hasArrived(state, person);
+}
+
+// Limit the Follow target so the opposite booth stays on a phone screen.
+// Dragging, manual zoom and Previous retain the ordinary camera bounds.
+function boothFollowX(motion, person) {
+  const x = motion.x * W / 100;
+  if (width > 700 || (width > 540 && height <= 540) || !(scale > 0) || !flatBooth(person)) return x;
+  const spare = width / 2 - 12 - Math.ceil(86.65 * scale);
+  const club = spare >= 0 && buildings.find(b => b.id === CLUB_ID);
+  if (!club) return x;
+  const center = club.x * W / 100;
+  return clamp(x, center - spare / scale, center + spare / scale);
+}
+function boothLift(person) {
+  return !state.cinematic && width <= 540 && flatBooth(person) ? Math.min(65, height * .1) : 0;
+}
+export function followResident(id, frame) {
+  const person = state?.people.find(p => p.id === id && p.alive);
+  if (!person) return;
   rememberView();
+  restoredMarker = undefined;
   state.followId = id;
-  state.walkAlong = state.speed === 1;
+  state.walkAlong = state.speed === 1 && !["dance","dj","queue","lounge"].includes(state.motion[id]?.pose);
   clearFocus();
   if (!scene) interiors = true;
   const control = document.querySelector("#toggleInteriors");
@@ -340,12 +519,18 @@ export function followResident(id) {
     control.setAttribute("aria-pressed", "true");
   }
   resize(); // Read the current playfield after closing a drawer.
-  const desiredScale = scene ? (width < 600 ? 6.1 : 7.2) : width < 600 ? 1.45 : 2.4;
-  camera.zoom = clamp(desiredScale / baseScale(), 1, 8);
+  const closer=document.querySelector("#closer");
+  closer.hidden=!scene;
+  closer.dataset.close="false";
+  closer.setAttribute("aria-pressed","false");
+  const desiredScale = scene ? frame ? Math.min(width/frame.span,height/frame.height,17) :
+    Math.min(11,width/60,height/59) : width < 600 ? 1.45 : 2.4;
+  camera.zoom = clamp(desiredScale / baseScale(), 1, scene ? 22/baseScale() : 8);
   resize();
   const m = state.motion[id];
   if (m) {
-    center((m.x * W) / 100, (m.y * H) / 100);
+    center(boothFollowX(m, person), (m.y * H) / 100);
+    camera.y -= boothLift(person);
     constrain();
   }
 }
@@ -369,7 +554,7 @@ export function focusBuilding(id, outside = false, animate = true) {
   focusedBuilding = id;
   const [w, h] = roomSize(b);
   const switcher = document.querySelector("#showFacade");
-  switcher.hidden = !scene || b.type === "square" || b.type === "graveyard";
+  switcher.hidden = !scene || ["square", "graveyard", "club"].includes(b.type);
   facade = outside && !switcher.hidden;
   switcher.textContent = facade ? "Look inside" : "Show exterior";
   if (scene) {
@@ -380,9 +565,11 @@ export function focusBuilding(id, outside = false, animate = true) {
       ? width - 16
       : width - (inspecting ? drawer.getBoundingClientRect().width + 55 : width * 0.12);
     const v = mobile ? height * 0.46 : height * 0.72;
-    const buildingHeight = facade ? { church: 197, school: 140, office: 112 }[b.type] || 95 : 24;
+    const buildingHeight = b.type === "club" ? 56 : facade ? { church: 197, school: 140, office: 112 }[b.type] || 95 : 24;
     const roomZoom =
-      b.type === "square"
+      b.type === "club"
+        ? Math.min(usable / (mobile ? 161 : 185), (inspecting ? v : height*.84) / 111)
+        : b.type === "square"
         ? Math.min(usable / 398, v / 242)
         : Math.min(usable / (w + 0.46 * h + 42), v / (h * 0.6 + w * 0.32 + buildingHeight * 0.8 + 45));
     camera.zoom = clamp(roomZoom / baseScale(), 1, 8);
@@ -397,15 +584,17 @@ export function focusBuilding(id, outside = false, animate = true) {
     if (animate) glide(from);
     return;
   }
-  if (!interiors) {
+  if (!interiors && b.type !== "club") {
     interiors = true;
     document.querySelector("#toggleInteriors").setAttribute("aria-pressed", "true");
   }
   const base = baseScale();
-  camera.zoom = clamp(Math.min(width / (w + 145), height / (h + 145)) / base, 1.3, 6);
+  camera.zoom = b.type === "club" ? clamp(Math.min(width/194,height/210) / base,1,8) :
+    clamp(Math.min(width / (w + 145), height / (h + 145)) / base, 1.3, 6);
   scale = base * camera.zoom;
   camera.x = (W / 2 - (b.x * W) / 100) * scale;
   camera.y = (H / 2 - (b.y * H) / 100) * scale;
+  if (b.type === "club") camera.y += 10*scale;
   constrain();
 }
 export function toggleInteriors() {
@@ -420,14 +609,19 @@ export function toggleLabels() {
 }
 function resize(fitFocused = false) {
   if (!canvas) return;
+  clubFrame.resize();
   const r = canvas.getBoundingClientRect();
   const before = atScreen(width / 2, height / 2);
+  const park = parkFrame();
+  const atPark = fitFocused && !state.followId && !focusedBuilding &&
+    Math.abs(camera.zoom-park.zoom)<.001 && Math.hypot(before.x-park.x,before.y-park.y)<.1;
   width = r.width;
   height = r.height;
   const dpr = Math.min(devicePixelRatio || 1, 2);
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
   scale = baseScale() * camera.zoom;
+  if (atPark) return applyParkFrame();
   if (scene && fitFocused) center(before.x, before.y);
   if (fitFocused && focusedBuilding) {
     focusBuilding(focusedBuilding, facade, false);
@@ -440,6 +634,8 @@ export function mountWorld(container, currentState, onSelect, handlers = {}) {
   select = onSelect;
   actions = handlers;
   if (canvas) return;
+  clubFrame = journalFrame(camera, document.querySelector("#drawer"));
+  sampleClub = clubPlayer(state);
   canvas = document.createElement("canvas");
   canvas.id = "worldCanvas";
   canvas.tabIndex = 0;
@@ -472,6 +668,7 @@ export function mountWorld(container, currentState, onSelect, handlers = {}) {
     document.querySelector("#showFacade").hidden = true;
     document.querySelector("#diorama")?.remove();
     canvas.dataset.view = "2d";
+    for (const id of ["showCourt","showFootball","showBarangay"]) document.querySelector("#"+id).hidden = true;
     state.notice = { text: "Using the light 2D map. Reload to retry 3D.", until: performance.now() + 6200 };
     resetCamera();
   };
@@ -489,6 +686,7 @@ export function mountWorld(container, currentState, onSelect, handlers = {}) {
     if (!renderer) return;
     scene = scene ? null : renderer;
     canvas.dataset.view = scene ? "3d" : "2d";
+    if (!scene) for (const id of ["showCourt","showFootball","showBarangay"]) document.querySelector("#"+id).hidden = true;
     document.querySelector("#diorama").hidden = !scene;
     switchView.textContent = scene ? "Use 2D map" : "Use 3D town";
     document.querySelector(".map-options").open = false;
@@ -592,7 +790,10 @@ export function mountWorld(container, currentState, onSelect, handlers = {}) {
       if (closest) select(closest.id);
       else {
         const b = pickBuilding(p);
-        if (b) {
+        if (b?.district) {
+          if (b.id === "visitPark") frameParkStreet(true);
+          else visitDistrict(b.id);
+        } else if (b) {
           actions.inspect?.(b.id);
           focusBuilding(b.id);
         }
@@ -647,6 +848,7 @@ export function mountWorld(container, currentState, onSelect, handlers = {}) {
   });
 }
 function building(b) {
+  if (b.type === "club") return; // Animated separately, outside the scenery cache.
   ctx.save();
   ctx.translate((b.x * W) / 100, (b.y * H) / 100);
   if (["square", "graveyard"].includes(b.type)) drawPublicSpace(ctx, b);
@@ -670,11 +872,11 @@ function buildingLabels() {
       tw + padding * 2,
       size + padding * 1.6,
       3 / Math.max(0.8, scale),
-      "#f4f6edee",
-      "#8fa9a155",
+      "#fff8eefa",
+      "#283e5422",
       0.5,
     );
-    text(ctx, b.name, x, y + padding * 0.2, size, "#3f5c5d", 600);
+    text(ctx, b.name, x, y + padding * 0.2, size, "#203648", 600);
   }
 }
 function drawConstruction() {
@@ -720,7 +922,22 @@ function syncObservation(now) {
       button.setAttribute("aria-pressed",String(Number(button.dataset.speed) === speed)));
   }
   const watch = document.querySelector("#watchStreet");
-  if (state.cinematic || state.followId || state.buildMode || focusedBuilding || located) {
+  const ticket = document.querySelector("#streetTicket");
+  const opening = !document.querySelector("#replayStreet").hidden &&
+    !state.running && !state.activitySeconds && state.hour === 18 && state.day === 1 &&
+    !state.followId && !focusedBuilding && !located && !state.buildMode;
+  const stop = opening && screen(parkStreet.x, parkStreet.y);
+  const nearby = stop && Math.abs(stop.x-width/2) < width*.28 && Math.abs(stop.y-height/2) < height*.28;
+  const close = nearby && (scene ? scale >= 2.8 : camera.zoom >= parkFrame().zoom * .75);
+  const visit = !close && opening && !bookmark && stop.x>0 && stop.x<width && stop.y>0 && stop.y<height;
+  ticket.hidden = !close && !visit;
+  const mode = visit ? "visit" : "listen";
+  if (!ticket.hidden && ticket.dataset.mode !== mode) {
+    ticket.dataset.mode = mode;
+    document.querySelector("#ticketAction").textContent = visit ? "Visit" : "Listen in";
+    document.querySelector("#streetStoryTitle").textContent = visit ? "Park Street" : "Last trip";
+  }
+  if (!ticket.hidden || state.cinematic || state.followId || state.buildMode || focusedBuilding || located) {
     watch.hidden = true;
     return;
   }
@@ -750,17 +967,27 @@ export function drawWorld(frameAt) {
   const elapsed = Math.max(0,Math.min(100, frameAt - lastDrawAt || 16));
   lastDrawAt = frameAt;
   fly(frameAt);
+  if (!scene) {
+    const atBooth = focusedBuilding === CLUB_ID && !flight && state.activeChat?.placeId === CLUB_ID;
+    clubFrame.draw(state, atBooth, width, height, scale, screen, W, H);
+  }
+  const followed = state.followId && state.people.find(p => p.id === state.followId && p.alive);
+  const atParty = focusedBuilding === CLUB_ID ||
+    (followed?.locationId === CLUB_ID && hasArrived(state,followed));
+  bass = sampleClub(!!atParty && clubOpen(state.hour));
   if (state.followId) {
-    const person = state.people.find((p) => p.id === state.followId && p.alive),
-      m = state.motion[state.followId];
+    const person = followed, m = state.motion[state.followId];
     if (!person || !m) stopFollowing();
     else {
-      const dest = offset((m.x * W) / 100, (m.y * H) / 100, 10);
+      const dest = offset(boothFollowX(m, person), (m.y * H) / 100, person.fishing && hasArrived(state,person) ? 14 : 10);
       const drawer = document.querySelector("#drawer");
       const sheet = width <= 540 || (width <= 700 && height > 540);
       const bounds = !drawer.hidden && !state.cinematic ? drawer.getBoundingClientRect() : null;
+      const lift = sheet && bounds ? bounds.height / 2 - 25 :
+        !state.cinematic && (sheet || height <= 540 && width <= 740)
+          ? boothLift(person) || Math.min(65, height * .085) : 0;
       const dx = -dest.x * scale - camera.x - (!sheet && bounds ? bounds.width / 2 : 0),
-        dy = -dest.y * scale - camera.y - (sheet && bounds ? bounds.height / 2 - 25 : !state.cinematic && sheet ? Math.min(65, height * .1) : 0);
+        dy = -dest.y * scale - camera.y - lift;
       const snap = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       if (snap) {
         camera.x += dx;
@@ -788,6 +1015,7 @@ export function drawWorld(frameAt) {
       state,
       buildings,
       focused: focusedBuilding,
+      bass,
       interiors,
       facade,
       located,
@@ -797,12 +1025,25 @@ export function drawWorld(frameAt) {
       height,
       visible,
     };
+    // On first arrival the clock waits for Play. Give the two waiting
+    // pedestrians an idle pose without ticking travel, needs or dialogue.
+    if (!state.running && !state.activitySeconds && !state.followId && !document.hidden &&
+        !document.querySelector("#replayStreet").hidden && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      view.idleClock = Math.floor((frameAt || 0) * .018) / 18;
+    }
     visiblePeople = scene.render(view);
+    // This landmark yields its lot to the player's own buildings.
+    for (const id of ["showCourt","showFootball","showBarangay"]) {
+      const shortcut=document.querySelector("#"+id);
+      const found=scene.landmarks.some(site=>site.id===id);
+      if(shortcut.hidden===found) shortcut.hidden=!found;
+    }
     if (state.cinematic) ctx.clearRect(0, 0, width, height);
     anchors = state.cinematic ? [] : drawOverlay(ctx, {
       ...view,
       frameAt,
       people: visiblePeople,
+      landmarks: scene.landmarks,
       labels,
       hovered,
       hoveredPerson,
@@ -811,7 +1052,38 @@ export function drawWorld(frameAt) {
   } else drawFlat(frameAt);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   bubbleHits = state.cinematic ? [] : storyBubbles(ctx, state, visiblePeople, screen, width, height, scale, !scene);
+  if (scene && !state.cinematic && scale >= 2 && state.hour >= 6 && state.hour < 22) {
+    const time=state.activitySeconds || 0;
+    sportsTalk("showCourt",dunkLine(time),time);
+    if (state.hour < 20) sportsTalk("showFootball",footballLine(time),time);
+  }
   refreshUI(frameAt, dpr);
+}
+function sportsTalk(id,line,time) {
+  if (!line) return;
+  const court = scene.landmarks.find(site => site.id === id);
+  if (!court) return;
+  let player;
+  if (id==="showFootball") {
+    const match=footballMotion(time);
+    player=line.speaker==="Anka"?match.anka:match.defenders[0];
+  } else {
+    const play=dunkMotion(time);
+    player=line.speaker==="Kiko"?play.shooter:play.defender;
+  }
+  const { x, y } = screen(court.x + player.x, court.z + player.z, 24);
+  if (x < 0 || x > width || y < 40 || y > height) return;
+  ctx.save();
+  ctx.font = "600 14px system-ui";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const caption = line.speaker + "  “" + line.text + "”";
+  const w = ctx.measureText(caption).width + 24;
+  const left = clamp(x - w / 2, 6, width - w - 6);
+  rounded(ctx, left, y - 35, w, 31, 10, "#143432ed");
+  ctx.fillStyle = "#fff4d1";
+  ctx.fillText(caption, left + w / 2, y - 19);
+  ctx.restore();
 }
 function drawFlat(frameAt) {
   rect(0, 0, width, height, "#a9bea0");
@@ -838,6 +1110,15 @@ function drawFlat(frameAt) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(sceneryCache, 0, 0, W, H);
+  const club = buildings.find(b => b.type === "club");
+  function atClub(draw) {
+    ctx.save();
+    const center = toPixels(club);
+    ctx.translate(center.x,center.y);
+    draw(ctx,state,bass);
+    ctx.restore();
+  }
+  if (club) atClub(drawClub);
   const focused = buildings.find((b) => b.id === focusedBuilding);
   if (focused) building(focused);
   if (!state.cinematic) buildingLabels();
@@ -870,7 +1151,7 @@ function drawFlat(frameAt) {
       }
     }
   const residents = state.people
-    .filter((p) => state.motion[p.id])
+    .filter((p) => state.motion[p.id] && (p.alive || encounterFor(state,p.id)))
     .map((p) => {
       const m = state.motion[p.id];
       const atStation =
@@ -880,7 +1161,7 @@ function drawFlat(frameAt) {
         state.running &&
         m.moved &&
         !atStation &&
-        !["confront", "aftermath"].includes(combat?.encounter.phase);
+        (combat?.secure || !["confront", "aftermath"].includes(combat?.encounter.phase));
       return {
         person: p,
         m,
@@ -889,7 +1170,7 @@ function drawFlat(frameAt) {
         y: (m.y * H) / 100,
         atStation,
         moving,
-        pose: combat ? combat.target.pose : atStation ? m.pose : "idle",
+        pose: combat ? combat.target.pose : atStation || m.pose === "cuffed" ? m.pose : "idle",
         facing: moving ? m.facing || "south" : combat?.target.facing || m.stationFacing || "south",
       };
     })
@@ -904,7 +1185,7 @@ function drawFlat(frameAt) {
     for (const b of buildings) {
       ctx.save();
       ctx.translate((b.x * W) / 100, (b.y * H) / 100);
-      drawRoomActivity(ctx, b, roomResidents.get(b.id), state.activitySeconds || 0, state.hour);
+      drawRoomActivity(ctx, b, roomResidents.get(b.id), state.activitySeconds || 0, state.hour, state.hourProgress);
       ctx.restore();
     }
   const furnitureLayers = interiors
@@ -924,22 +1205,29 @@ function drawFlat(frameAt) {
         ])
         .sort((a, b) => a.y - b.y)
     : [];
+  if (club) {
+    furnitureLayers.push({y:toPixels(club).y-30, draw:()=>atClub(drawClubDecks)});
+    furnitureLayers.push({y:toPixels(club).y+60, draw:()=>atClub(drawClubEntrance)});
+    furnitureLayers.sort((a,b) => a.y-b.y);
+  }
   let furnitureIndex = 0;
   function paintFurnitureUntil(y) {
     while (furnitureIndex < furnitureLayers.length && furnitureLayers[furnitureIndex].y <= y) {
       const layer = furnitureLayers[furnitureIndex++];
       ctx.save();
-      ctx.translate((layer.b.x * W) / 100, (layer.b.y * H) / 100);
+      if (layer.b) ctx.translate((layer.b.x * W) / 100, (layer.b.y * H) / 100);
       layer.draw();
       ctx.restore();
     }
   }
   visiblePeople = [];
   const tags = [];
+  const cars = flatPatrolCars();
+  for (const car of cars) drawPatrolCar(ctx,car,state.activitySeconds || 0,state.followId);
   for (const resident of residents) {
     const { person: p, m, combat, x, y, atStation, moving, pose, facing } = resident;
     paintFurnitureUntil(y);
-    const selected = p.id === state.selectedId;
+    const selected = p.id === floorMarker();
     const inside = buildings.find((b) => b.id === p.locationId);
     if (pose === "talking" && !moving) {
       const partner = residents.find(
@@ -947,20 +1235,26 @@ function drawFlat(frameAt) {
       );
       if (partner) resident.facing = partner.x > x ? "east" : "west";
     }
-    if (!interiors && inside && atStation && !combat && !["square", "graveyard"].includes(inside.type))
+    const seated = cars.some(car=>p===car.driver || p===car.prisoner);
+    if (!interiors && inside && atStation && !encounterFor(state,p.id) &&
+        !["square", "graveyard", "club"].includes(inside.type))
       continue;
     visiblePeople.push({p,m,x,z:y});
+    if (seated) continue;
     if (m.vehicle) {
       drawVehicle(ctx,p,m,x,y,state.activitySeconds || 0,m.vehicle==='bus' ?
         state.people.filter(r=>state.motion[r.id]?.vehicle==='passenger') : undefined);
       continue;
     }
+    const friend = pose === "lounge" && loungePartner(p,state.people);
     drawCharacter(ctx, p, x, y, {
       selected,
       moving,
+      chat: pose === "lounge" && (!friend || !hasArrived(state,friend)) ? {speaking:false} : speakerFor(state,p.id),
       gaitPhase: m.gaitPhase,
+      danceChange: m.danceChange,
       running: moving && travelMode(p) === "run",
-      flashlight: !combat && !!patrolBeam(p, m, state, buildings),
+      flashlight: !combat && patrolBeam(p, m, state, buildings),
       masked: combat?.masked,
       weapon: combat?.weapon,
       firing: combat?.encounter.shotBy === p.id && shotPulse(combat.encounter),
@@ -968,7 +1262,8 @@ function drawFlat(frameAt) {
       facing: resident.facing,
       time: state.activitySeconds || 0,
     });
-    if ((selected || p.id === hoveredPerson) && !speakerFor(state,p.id)?.speaking && !reactionFor(state,p.id)) {
+    const clubFollow = p.id === state.followId && p.locationId === CLUB_ID && atStation;
+    if (!clubFollow && (selected || p.id === hoveredPerson) && !speakerFor(state,p.id)?.speaking && !reactionFor(state,p.id)) {
       const text = selected ? `${p.name} · ${residentActivity(state, p)}` : residentActivity(state, p);
       const headTop = characterBounds(p, pose).top - 5 - (combat ? 25 : 0);
       tags.push({ text, x, y: y + headTop, selected });
@@ -1018,10 +1313,12 @@ function drawFlat(frameAt) {
 }
 function refreshUI(frameAt, dpr) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawMini?.(
+  if (!state.cinematic) drawMini?.(
     buildings,
     [atScreen(0, 0), atScreen(width, 0), atScreen(width, height), atScreen(0, height)],
     state.motion[state.followId] && toPixels(state.motion[state.followId]),
+    scene?.hasMill,
+    scene?.landmarks,
   );
   if (frameAt - inspectorUpdatedAt > 500) {
     inspectorUpdatedAt = frameAt;
@@ -1032,12 +1329,18 @@ function refreshUI(frameAt, dpr) {
   const card = document.querySelector("#followCard");
   if (card) {
     const person = state.people.find((p) => p.id === state.followId && p.alive);
+    card.classList.toggle("booth", flatBooth(person));
     card.hidden = !person;
     if (person) {
+      const dancing = person.locationId === CLUB_ID && state.motion[person.id]?.pose === "dance" && hasArrived(state,person);
+      document.querySelector("#changeMove").hidden = !dancing;
       const face = document.querySelector("#followFace");
-      if (face.dataset.person !== person.id) {
-        drawResidentPortrait(face,person);
-        face.dataset.person = person.id;
+      const emotion=reactionFor(state,person.id)?.mood || speakerFor(state,person.id)?.mood ||
+        (person.status==="Mourning" ? "sad" : person.status==="Getting Married" ? "happy" : null);
+      const portraitKey=[person.id,person.job?.title,person.status,person.ageDays>=70*365,emotion].join("/");
+      if (face.dataset.person !== portraitKey) {
+        drawResidentPortrait(face,person,emotion);
+        face.dataset.person = portraitKey;
       }
       const name = document.querySelector("#followName"),
         action = document.querySelector("#followAction");
@@ -1046,14 +1349,14 @@ function refreshUI(frameAt, dpr) {
       if (action.textContent!==activity) action.textContent=activity;
       const feeling = document.querySelector("#followFeeling");
       const reaction = reactionFor(state,person.id);
-      const mood = reaction?.mood || speakerFor(state,person.id)?.mood;
+      const mood = emotion;
       feeling.hidden = !mood;
       if (mood) {
         const words = feelings[mood] + (reaction?.line ? ' · “'+reaction.line+'”' : '');
         if (feeling.textContent!==words) feeling.textContent = words;
       }
       const order = person.mealOrder;
-      const duration =
+      const duration = person.fishing && hasArrived(state,person) && onLanding(state.motion[person.id]) ? packAt :
         {
           walking: 0,
           queued: 1.3,
@@ -1064,17 +1367,21 @@ function refreshUI(frameAt, dpr) {
         }[order?.stage] || 0;
       const progress = document.querySelector("#followProgress");
       progress.hidden = !duration;
-      progress.value = duration ? Math.min(1, order.elapsed / duration) : 0;
+      progress.value = duration ? Math.min(1, (person.fishing || order).elapsed / duration) : 0;
       const needs = `Hunger ${Math.round(person.hunger)}% · Energy ${Math.round(person.energy)}% · Happiness ${Math.round(person.happiness)}%`;
       const text = document.querySelector("#followNeeds");
       if (text.textContent !== needs) text.textContent = needs;
     }
   }
   actions.refreshStories?.(frameAt);
-  const minutes = Math.min(59, Math.floor((state.hourProgress || 0) * 60 / 28000));
   const clock = document.querySelector("#timeLabel");
-  const now = String(state.hour).padStart(2,"0") + ":" + String(minutes).padStart(2,"0");
-  if (clock.textContent !== now) clock.textContent = now;
+  const time = stationTime(state);
+  if (clock.textContent !== time.label) clock.textContent = time.label;
+  const instrument = document.querySelector("#stationClock");
+  if (!state.cinematic && instrument.dataset.time !== time.label) {
+    drawClock(instrument, time);
+    instrument.dataset.time = time.label;
+  }
   const liveActivity = document.querySelector("#liveActivity");
   const selectedPerson = state.people.find((p) => p.id === state.selectedId);
   if (liveActivity && selectedPerson) {
@@ -1100,7 +1407,12 @@ function refreshUI(frameAt, dpr) {
         (p) => p.alive && p.locationId === b.id && !["On Patrol","Driving the town bus"].includes(p.status) && !present.includes(p),
       ).length;
       const orders = state.people.filter((p) => p.alive && p.locationId === b.id && p.mealOrder).length;
-      const text = `${b.name} · ${present.length} inside${incoming ? " · " + incoming + " approaching" : ""}${b.type === "restaurant" ? " · " + orders + " orders" : ""}`;
+      const countPose = pose => present.filter(p => state.motion[p.id].pose === pose && hasArrived(state,p)).length;
+      const queued = () => present.filter(p => p.locationId === CLUB_ID && p.lineIndex != null).length;
+      const text = b.type === "club" ? clubOpen(state.hour)
+        ? `Moonrise · ${countPose("dance")} dancing · ${countPose("lounge")} at tables · ${queued()} in line`
+        : "Moonrise · Open from 18:00 to midnight"
+        : `${b.name} · ${present.length} inside${incoming ? " · " + incoming + " approaching" : ""}${b.type === "restaurant" ? " · " + orders + " orders" : ""}`;
       if (focus.textContent !== text) focus.textContent = text;
     }
   }

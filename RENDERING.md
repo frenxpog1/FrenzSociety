@@ -1,8 +1,8 @@
-# Willow Creek rendering and design notes
+# Banwa rendering and design notes
 
 ## What changed
 
-Willow Creek now opens on an orthographic, fully 3D neighborhood. The warm roofs, varied tree crowns and illustrated controls give it the look of a miniature town. The strongest realism cues are physical depth, sunlight, occlusion, animated activity, and the way objects meet the ground. The silhouette of a tower should still identify the building when a sign is too small to read.
+Banwa opens on an orthographic, fully 3D neighborhood. The warm roofs, varied tree crowns and illustrated controls give it the look of a miniature town. The strongest realism cues are physical depth, sunlight, occlusion, animated activity, and the way objects meet the ground. The silhouette of a tower should still identify the building when a sign is too small to read.
 
 The local build includes the renderer, original procedural models and UI, and the alternate Canvas view. It needs no editor, model pack, CDN, external fonts, account or compilation step to play. The two Three.js modules and their MIT license total 721,113 bytes. They match the corresponding files in the [Three.js 0.180.0 package](https://www.npmjs.com/package/three/v/0.180.0). The local license lives in [src/vendor/THREE-LICENSE.txt](src/vendor/THREE-LICENSE.txt).
 
@@ -14,7 +14,6 @@ The local build includes the renderer, original procedural models and UI, and th
 | Blender | Useful for bespoke sculpting or authored props. Its [instance workflow](https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/instances/instance_on_points.html) also works as a design principle in code. Reuse the same mesh across trees and window frames, then vary transforms and colors. |
 | C++ and WebAssembly | A possible way to accelerate a measured CPU bottleneck. It adds a compiler and browser integration step. The [Emscripten SDK workflow](https://emscripten.org/docs/getting_started/downloads.html) would still require geometry, lighting and interface design. |
 | Godot | Useful for editor-authored scenes and integrated tooling. Its [web export documentation](https://docs.godotengine.org/en/4.4/tutorials/export/exporting_for_web.html) describes the WebGL 2 compatibility renderer and additional export artifacts. Migrating the existing browser systems has little immediate benefit here. |
-| Imported models | For a future detailed landmark, a compact GLB would preserve materials and mesh data without shipping the editing project. The [Khronos glTF specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) describes the runtime format and its compression extensions. No imported models are required today. |
 
 ## Modeling the town
 

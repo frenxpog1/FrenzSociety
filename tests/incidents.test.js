@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parkStreet } from '../scripts/park-street.mjs';
-import { liveIncidents } from '../src/incidents.js';
+import { incidentMarkerPosition, liveIncidents } from '../src/incidents.js';
 import { advanceCrimes, skipCrimeScenes, startRobbery } from '../src/crime.js';
 import { applySnapshot, createSnapshot, decodeSnapshot } from '../src/persistence.js';
 import { toPercent } from '../src/layout.js';
@@ -17,7 +17,7 @@ test('Park Street is repeatable and one live report outranks a newer bus notice'
   const save = parkStreet();
   assert.deepEqual(save, parkStreet());
   const { state, buildings, jobs } = load(save);
-  assert.match(state.moments[0].title, /joined the bus service/);
+  assert.match(state.moments[0].title, /joined Route 01/);
   const alerts = liveIncidents(state, buildings);
   assert.equal(alerts.length, 1);
   const [incident] = alerts;
@@ -122,4 +122,20 @@ test('quiet daytime fixture has no active incidents and malformed references are
   const future = parkStreet();
   future.town.crimeEncounters[0].startedHour = 2;
   assert.throws(() => load(future), /incident/);
+});
+
+test('Live leaves the phone speech and tap area clear and returns when the reaction ends', () => {
+  const point = {x:211, y:522, width:390, height:844, bubbles:[]};
+  const normal = incidentMarkerPosition(point);
+  assert.deepEqual(normal, {x:173, y:474, hidden:false});
+  const reaction = {x:65, y:467, width:190, height:46};
+  point.bubbles.push(reaction);
+  const lifted = incidentMarkerPosition(point);
+  assert.equal(lifted.x,normal.x);
+  assert.equal(lifted.hidden,false);
+  assert.ok(lifted.y + 44 < reaction.y);
+  assert.ok(incidentMarkerPosition({...point,y:144,bubbles:[{...reaction,y:90}]}).hidden);
+  assert.ok(incidentMarkerPosition({...point,y:920}).hidden);
+  point.bubbles.length = 0;
+  assert.deepEqual(incidentMarkerPosition(point),normal);
 });

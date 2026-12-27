@@ -1,5 +1,6 @@
 import { toPixels } from "../layout.js";
 import { gaitCycle } from "../movement.js";
+import { dancePose, djPose } from "./dance.js";
 
 const PI = Math.PI;
 const wrap = n => n - Math.floor(n);
@@ -85,14 +86,15 @@ function accent(t) {
 
 // The shoulder and palm are targets. Their midpoint and an outward bend
 // perpendicular to the reach give two fixed lengths, including on recovery.
-export function elbowPoint(shoulder, palm, side, angry) {
+export function elbowPoint(shoulder, palm, side, angry, grip) {
   const dx = palm[0] - shoulder[0], dy = palm[1] - shoulder[1], dz = palm[2] - shoulder[2];
   const length2 = dx * dx + dy * dy + dz * dz;
   // Keep elbows behind a swinging wrist, below a reaching one and wide of
   // the ribs when hands are raised. Remove the component along the reach.
-  const out = side * ((angry ? .64 : .31) + .45 * Math.max(0, dy));
-  const down = -Math.max(0, dz) * .28;
-  const back = -Math.max(.28, -dy * .18);
+  const nearFace = grip==="phone" || grip==="handkerchief";
+  const out = grip==="cuff" ? side*1.4 : nearFace ? side*.84 : side * ((angry ? .64 : .31) + .45 * Math.max(0, dy));
+  const down = nearFace ? -2.04 : -Math.max(0, dz) * .28;
+  const back = nearFace ? 1.56 : grip==="cuff" ? -1.68 : -Math.max(.28, -dy * .18);
   const along = (dx * out + dy * down + dz * back) / (length2 || 1);
   const x = out - dx * along, y = down - dy * along, z = back - dz * along;
   const bend = Math.sqrt(Math.max(0, 3.22 ** 2 - length2 / 4)) / (Math.hypot(x, y, z) || 1);
@@ -104,7 +106,7 @@ export function elbowPoint(shoulder, palm, side, angry) {
 }
 
 export function bodyPose({ m, phase = 0, time, seed, angle, moving, running,
-  seated, prone, ride, chat, mood, pose }) {
+  seated, prone, ride, chat, mood, pose, style = 0, scale = 1 }) {
   const travel = moving && !ride && !prone && !seated;
   let look = 0;
   if (travel) {
@@ -113,6 +115,10 @@ export function bodyPose({ m, phase = 0, time, seed, angle, moving, running,
     look = turn.look;
   } else {
     headings.delete(m);
+    if (!ride && !prone && !seated) {
+      if (pose === "dance") return dancePose(style, time, seed, m?.danceChange);
+      if (pose === "dj") return djPose(time, seed, scale);
+    }
   }
 
   const cycle = 2 * phase;

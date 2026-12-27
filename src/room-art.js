@@ -957,7 +957,7 @@ export function drawExterior(ctx, b) {
       3,
       gradient(ctx, 0, h / 2 - 15, w, 16, "#b89d7e", "#8e826c"),
     );
-    text(ctx, "WILLOW CAFÉ", 0, h / 2 - 4, 7, "#f4eedf", 600);
+    text(ctx, "KAPEHAN", 0, h / 2 - 4, 7, "#f4eedf", 600);
     for (let i = 0; i < 3; i++) {
       rounded(ctx, w / 2 - 32 - i * 15, y + 47, 9, 13, 2, "#b7c8bf");
       oval(ctx, w / 2 - 27.5 - i * 15, y + 50, 3, 2, "#789592");

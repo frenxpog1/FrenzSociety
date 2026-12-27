@@ -1,37 +1,11 @@
-// Embedded in Moonrise. Work in CSS pixels, using the same projected venue
-// as the dance floor. Reserve two lines even on a short opening question.
-export function boothSlot(center, speakerX, scale, w, h, width, height, sheet, cardTop) {
-  const left = speakerX < center.x;
-  const space = Math.max(63, height);
-  if (sheet) {
-    // Aim at the table, not the changing speaker. The brass floor ends at
-    // +62.65 and the circular DJ light reaches -84 in venue coordinates.
-    const table = center.x + (left ? -58 : 58) * scale;
-    const x = Math.max(8, Math.min(w - width - 8, Math.round(table - width / 2)));
-    const below = Math.ceil(center.y + 62.65 * scale) + 11;
-    const above = Math.floor(center.y - 84 * scale) - 10 - space;
-    if (width > w - 16) return;
-    for (const y of [below, above]) {
-      if (y >= 128 && y + space <= cardTop - 6) return {x, y, side:0};
-    }
-  } else {
-    // Align the tail with the outside edge of the booth at shoulder height.
-    const offset = Math.ceil(86.65 * scale) + 14;
-    const x = Math.round(center.x) + (left ? -offset - width : offset);
-    const y = Math.round(center.y - space / 2);
-    const floor = x + width > w - 392 ? h - 210 : h - 98;
-    if (x >= 8 && x + width <= w - 8 && y >= 160 && y + space <= floor)
-      return {x, y, side:left ? 1 : -1};
-  }
-}
+import { boothSlot, shortHeight } from '../src/booth-slot.js';
+export { boothSlot };
 
 // Patch only the hosted flat renderer. All positions pass through its existing
 // collision check and shared paint/tap rectangle. Keep ordinary bubbles on
 // close zoom, during travel, in the Journal or when another reaction takes over.
 export function installBoothDialogue(replaceOnce, scene) {
-  // Use the existing split-screen layout for short portrait booths too.
-  // Keep the regular card for walkers, 3D and roomy screens.
-  const shortHeight = 740;
+  // The same compact controls leave the lower left open in landscape.
   const compact = '@media(max-width:540px) and (max-height:570px) {';
   const end = '  .game-shell:has(#followCard:not([hidden])) #townNotice {display:none}';
   const rules = scene.split(compact)[1]?.split(end)[0];
@@ -40,18 +14,27 @@ export function installBoothDialogue(replaceOnce, scene) {
   // Keep the pace toggle and the move button in one touch-height row.
   replaceOnce('>Walking pace · 0.3×</button>',
     ' aria-label="Walking pace · 0.3×"><span><span class="paceLabel">Walking pace · </span>0.3×</span></button>');
-  replaceOnce(compact, `@media(max-width:540px) and (max-height:${shortHeight}px) {
+  replaceOnce(compact, `@media(max-width:540px) and (max-height:${shortHeight}px),
+    (min-width:541px) and (max-height:540px) {
     #followCard.booth {${rules.replaceAll('#followCard ', '& ').replace('#followCard.sign', '&.sign')}
     }
     #followCard.booth.sign {padding-block:1px}
     #followCard.booth :is(#followAction,#followFeeling) {line-height:1.2}
+    #followCard.booth #walkPace {container:pace / inline-size}
+    #followCard.booth.sign:has(#changeMove[hidden]) {
+      grid-template-columns:fit-content(60%) minmax(0,1fr)
+    }
     #followCard.booth:has(#changeMove:not([hidden])) {
       & #followAction {grid-column:1/-1}
-      & #walkPace {container:pace / inline-size}
       & #changeMove {min-height:44px}
     }
     @container pace (width < 13em) {
       .paceLabel {display:none}
+    }
+  }
+  @media(min-width:541px) and (max-width:630px) and (max-height:540px) {
+    .game-shell:has(#followCard.booth:not([hidden])) .station h1 {
+      position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden
     }
   }
   ` + compact);
@@ -76,6 +59,18 @@ export function installBoothDialogue(replaceOnce, scene) {
       const club = Ga(nn);
       if (!club) return;
       const center = project(club.x * Rt / 100, club.y * Tt / 100);
+      // Short landscape hides the navigation rail while following. Use
+      // the opposite corner from Follow, leaving room for a second line.
+      if (state.followId && !sheet && h <= 540 && scale <= 2.4) {
+        const card = document.getElementById("followCard");
+        if (!card.hidden && card.classList.contains("booth")) {
+          const {left, bottom} = card.getBoundingClientRect();
+          const rightmost = Math.floor(left - width - 8);
+          const y = Math.floor(bottom - Math.max(63,height));
+          if (rightmost >= 8 && y >= center.y + 36*scale + 8)
+            return {x:fe(Math.round(center.x - 58*scale - width/2),8,rightmost),y,side:0};
+        }
+      }
       let top = h - 154;
       if (sheet) {
         const card = document.getElementById(state.followId ? "followCard" : "storyPopup");

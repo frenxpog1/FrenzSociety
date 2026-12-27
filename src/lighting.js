@@ -1,7 +1,16 @@
 import { nightAmount, patrolBeam } from "./resident-behavior.js";
 import { WORLD, roomSize } from "./spaces.js";
 import { STREETS } from "./layout.js";
+import { clubOpen } from "./nightlife.js";
 import { oval, rounded } from "./paint.js";
+
+// Both views share the same soft rise and fall. Hold the low light through
+// the commute and ease it out before noon, independently of the lamps.
+export function morningLight(hour) {
+  const t = Math.max(0, Math.min(1, (hour - 5.25) / 2.5, (12 - hour) / 3));
+  return t * t * (3 - 2 * t);
+}
+
 function glow(ctx, x, y, r, color) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, color);
@@ -9,10 +18,32 @@ function glow(ctx, x, y, r, color) {
   oval(ctx, x, y, r, r * 0.72, g);
 }
 export function drawLighting(ctx, state, buildings, roomResidents = null) {
-  const night = nightAmount(state.hour);
+  const hour = state.hour + (state.hourProgress || 0) / 28000;
+  const dawn = morningLight(hour);
+  if (dawn) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = dawn;
+    const sun = ctx.createLinearGradient(0, WORLD.height, WORLD.width, 0);
+    sun.addColorStop(0, "rgba(255,194,104,.15)");
+    sun.addColorStop(1, "rgba(255,208,148,.02)");
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+    ctx.restore();
+  }
+  const night = nightAmount(hour);
   if (!night) return;
   ctx.save();
-  ctx.fillStyle = `rgba(29,47,77,${night * 0.43})`;
+  const tint = `rgba(29,47,77,${night * 0.43})`;
+  const stage = clubOpen(state.hour) && buildings.find(b => b.type === "club");
+  if (stage) {
+    // Feather the town's blue wash out around the illuminated dance floor.
+    const x = stage.x * WORLD.width / 100, y = stage.y * WORLD.height / 100 - 12;
+    const wash = ctx.createRadialGradient(x, y, 49, x, y, 105);
+    wash.addColorStop(0, "rgba(29,47,77,0)");
+    wash.addColorStop(1, tint);
+    ctx.fillStyle = wash;
+  } else ctx.fillStyle = tint;
   ctx.fillRect(0, 0, WORLD.width, WORLD.height);
   ctx.globalCompositeOperation = "screen";
   ctx.globalAlpha = night;
@@ -23,7 +54,7 @@ export function drawLighting(ctx, state, buildings, roomResidents = null) {
       oval(ctx, x + 8, y - 61, 4, 2, "#f6e8bd");
     }
   for (const b of buildings) {
-    if (["square", "graveyard"].includes(b.type)) continue;
+    if (["square", "graveyard", "club"].includes(b.type)) continue;
     const [w, h] = roomSize(b),
       x = (b.x * WORLD.width) / 100,
       y = (b.y * WORLD.height) / 100;
