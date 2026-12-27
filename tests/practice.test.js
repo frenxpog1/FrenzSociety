@@ -31,3 +31,9 @@ test('club downloads are distinguishable from regular Willow Creek saves', () =>
   assert.ok(hosted.includes('Download practice copy'));
   assert.ok(hosted.includes('The regular town cannot load the club.'));
 });
+
+test('Moonrise skips the flat activity strip for Follow, including pointer hover', () => {
+  const tag = '(S||p.id===Wa)&&!ln(se,p.id)?.speaking&&!hn(se,p.id)';
+  assert.ok(hosted.includes('p.id!==se.followId&&' + tag));
+  assert.throws(() => hostedPractice(source.replace(tag, 'false')), /Moonrise marker/);
+});
