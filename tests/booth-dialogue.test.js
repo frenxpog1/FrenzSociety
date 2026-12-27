@@ -8,7 +8,10 @@ import { boothSlot } from '../scripts/booth-dialogue.mjs';
 test('compact Watch leaves room above the DJ and Follow below both booths', () => {
   const first = boothSlot({x:160,y:295.13},89,1.113,320,568,246,63,true,370);
   assert.ok(first.y >= 128 && first.y+63+7 < 202);
-  for (const [w,h,cx,cy,top] of [[320,568,211,215.67,369],[360,800,239,379.48,541],[390,844,260,391.83,581]]) {
+  for (const [w,h,cx,cy,top] of [
+    [320,568,211,215.67,369], [360,640,239,243.48,441], [375,667,249,253.91,464],
+    [414,710,277,265.52,507], [360,800,239,379.48,541], [390,844,260,391.83,581]
+  ]) {
     const scale = w*8/2300;
     for (const sign of [-1,1]) {
       const center = {x:sign<0 ? cx : w-cx, y:cy};
@@ -40,9 +43,10 @@ test('hosted bubble paint and selection share the relocated bounds only during f
   const p = {name:'Faye',alive:true,id:1,locationId:'club'};
   const state = {motion:{1:{pose:'lounge'}},followId:2,activeChat:{placeId:'club'}};
   const paint = [];
+  let center={x:211,y:216};
   const draw = runInNewContext(source+';mv', {
     document:{getElementById:id=>id==='drawer'?drawer:card},
-    nn:'club', fi:()=>true, Ga:()=>({x:211,y:216}), Rt:100,Tt:100,
+    nn:'club', fi:()=>true, Ga:()=>center, Rt:100,Tt:100,
     ln:()=>({speaking:true,text:'Two lines',mood:'happy'}), hn:()=>null,
     Bo:{happy:'Happy'}, fe:(x,min,max)=>Math.max(min,Math.min(max,x)),
     lS:()=>['Two','lines'], H:(_,x,y,width,height)=>paint.push({x,y,width,height})
@@ -50,8 +54,9 @@ test('hosted bubble paint and selection share the relocated bounds only during f
   const noop=()=>{};
   const ctx={save:noop,restore:noop,measureText:()=>({width:84}),beginPath:noop,
     moveTo:noop,lineTo:noop,fill:noop,fillText:noop};
+  let width=320, height=568, scale=1.113;
   function frame(flat=true) {
-    const [box]=draw(ctx,state,[{p,m:state.motion[1],x:154,z:250}],(x,y)=>({x,y}),320,568,1.113,flat);
+    const [box]=draw(ctx,state,[{p,m:state.motion[1],x:154,z:250}],(x,y)=>({x,y}),width,height,scale,flat);
     assert.equal(box.p,p);
     assert.deepEqual({...box},{p,...paint.pop()});
     return box.y;
@@ -65,4 +70,16 @@ test('hosted bubble paint and selection share the relocated bounds only during f
   assert.ok(frame(false) < 216);
   state.motion[1].pose='dance';
   assert.ok(frame() < 216);
+  state.motion[1].pose='lounge';
+  // The first Watch paint precedes the DOM update. It must choose the
+  // same slot as the visible compact card, even with two lines of text.
+  for (const [w,h,cx,cy,top,y] of [[360,640,239,243.48,441,333],[375,667,249,253.91,464,347]]) {
+    width=w; height=h; scale=w*8/2300;
+    center={x:cx,y:cy};
+    card.hidden=true;
+    assert.equal(frame(),y);
+    card.hidden=false;
+    card.getBoundingClientRect=()=>({top});
+    assert.equal(frame(),y);
+  }
 });

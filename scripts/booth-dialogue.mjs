@@ -28,7 +28,25 @@ export function boothSlot(center, speakerX, scale, w, h, width, height, sheet, c
 // Patch only the hosted flat renderer. All positions pass through its existing
 // collision check and shared paint/tap rectangle. Keep ordinary bubbles on
 // close zoom, during travel, in the Journal or when another reaction takes over.
-export function installBoothDialogue(replaceOnce) {
+export function installBoothDialogue(replaceOnce, scene) {
+  // Use the existing split-screen layout for short portrait booths too.
+  // Keep the regular card for walkers, dancers, 3D and roomy screens.
+  const shortHeight = 740;
+  const compact = '@media(max-width:540px) and (max-height:570px) {';
+  const end = '  .game-shell:has(#followCard:not([hidden])) #townNotice {display:none}';
+  const rules = scene.split(compact)[1]?.split(end)[0];
+  if (!rules || !rules.includes('#walkPace') || rules.includes('</style>'))
+    throw new Error('Missing compact Moonrise Follow styles');
+  replaceOnce(compact, `@media(max-width:540px) and (max-height:${shortHeight}px) {
+    #followCard.booth {${rules.replaceAll('#followCard ', '& ').replace('#followCard.sign', '&.sign')}
+    }
+  }
+  ` + compact);
+  const cardUpdate = 'if(n.hidden=!u,u){let f=u.locationId===nn';
+  replaceOnce(cardUpdate, `n.classList.toggle("booth", !!u && !$e && u.locationId===nn &&
+    se.motion[u.id]?.pose==="lounge" && fi(se,u));
+    ` + cardUpdate);
+
   const renderer = 'function mv(t,e,n,i,o,r,s,a){';
   replaceOnce(renderer, `const boothSlot = (${boothSlot});
     function boothDialogue(state, person, point, project, scale, w, h, width, height, sheet) {
@@ -43,8 +61,8 @@ export function installBoothDialogue(replaceOnce) {
         const card = document.getElementById(state.followId ? "followCard" : "storyPopup");
         if (!card.hidden) top = card.getBoundingClientRect().top;
         // Watch moves the camera one frame before showing the card.
-        // Match the short split-screen rule until the real bounds exist.
-        else if (state.followId) top = h - (w <= 540 && h <= 570 ? 200 : 252);
+        // Match the booth grid until the real bounds exist.
+        else if (state.followId) top = h - (w <= 540 && h <= ${shortHeight} ? 202 : 252);
       }
       return boothSlot(center, point.x, scale, w, h, width, height, sheet, top);
     }
