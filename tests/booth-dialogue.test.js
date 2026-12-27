@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { hostedPractice } from '../scripts/practice.mjs';
+import { boothSlot } from '../scripts/booth-dialogue.mjs';
+
+test('compact Watch leaves room above the DJ and Follow below both booths', () => {
+  const first = boothSlot({x:160,y:295.13},89,1.113,320,568,246,63,true,370);
+  assert.ok(first.y >= 128 && first.y+63+7 < 202);
+  for (const [w,h,cx,cy,top] of [[320,568,211,215.67,369],[360,800,239,379.48,541],[390,844,260,391.83,581]]) {
+    const scale = w*8/2300;
+    for (const sign of [-1,1]) {
+      const center = {x:sign<0 ? cx : w-cx, y:cy};
+      const place = (seat,height) => boothSlot(center,center.x+sign*seat*scale,scale,w,h,246,height,true,top);
+      const first = place(64,46);
+      assert.deepEqual(first,place(51,63));
+      assert.ok(first.x >= 8 && first.x+246 <= w-8);
+      assert.ok(first.y-7 > cy+62.65*scale && first.y+63 <= top-6);
+    }
+  }
+});
+
+test('desktop tails face inwards and cramped views defer to ordinary placement', () => {
+  for (const sign of [-1,1]) {
+    const center = {x:640-sign*118.4,y:319};
+    const box = boothSlot(center,center.x+sign*125,2.4,1280,720,246,63,false);
+    assert.equal(box.side,-sign);
+    assert.ok(Math.abs(box.x+123-center.x) > 123+86.65*2.4+8);
+    assert.equal(boothSlot(center,center.x+sign*125,7,1280,720,246,63,false),undefined);
+  }
+  assert.equal(boothSlot({x:211,y:216},140,1.113,320,568,246,80,true,369),undefined);
+});
+
+test('hosted bubble paint and selection share the relocated bounds only during flat booth dialogue', () => {
+  const scene = hostedPractice(readFileSync(new URL('../Willow-Creek-Moonrise.html',import.meta.url),'utf8'));
+  const source = scene.slice(scene.indexOf('const boothSlot ='),scene.indexOf('var oi=-14'));
+  const drawer = {hidden:false};
+  const card = {hidden:false,getBoundingClientRect:()=>({top:369})};
+  const p = {name:'Faye',alive:true,id:1,locationId:'club'};
+  const state = {motion:{1:{pose:'lounge'}},followId:2,activeChat:{placeId:'club'}};
+  const paint = [];
+  const draw = runInNewContext(source+';mv', {
+    document:{getElementById:id=>id==='drawer'?drawer:card},
+    nn:'club', fi:()=>true, Ga:()=>({x:211,y:216}), Rt:100,Tt:100,
+    ln:()=>({speaking:true,text:'Two lines',mood:'happy'}), hn:()=>null,
+    Bo:{happy:'Happy'}, fe:(x,min,max)=>Math.max(min,Math.min(max,x)),
+    lS:()=>['Two','lines'], H:(_,x,y,width,height)=>paint.push({x,y,width,height})
+  });
+  const noop=()=>{};
+  const ctx={save:noop,restore:noop,measureText:()=>({width:84}),beginPath:noop,
+    moveTo:noop,lineTo:noop,fill:noop,fillText:noop};
+  function frame(flat=true) {
+    const [box]=draw(ctx,state,[{p,m:state.motion[1],x:154,z:250}],(x,y)=>({x,y}),320,568,1.113,flat);
+    assert.equal(box.p,p);
+    assert.deepEqual({...box},{p,...paint.pop()});
+    return box.y;
+  }
+  assert.ok(frame() < 216);
+  drawer.hidden=true;
+  assert.equal(frame(),297);
+  assert.ok(frame(false) < 216);
+  state.motion[1].pose='dance';
+  assert.ok(frame() < 216);
+});
