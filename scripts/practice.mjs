@@ -103,6 +103,11 @@ export function hostedPractice(scene) {
   replaceOnce('for(let P of J.lines){let $=wi(I,"p");wi($,"strong",P.speaker),wi($,"span",P.text)}',
     'liveJournal.exchange(t,J,I,te.firstElementChild);');
   replaceOnce('function de(J){let pe=u.update();', 'function de(J){liveJournal.update(t);let pe=u.update();');
+  // The Follow card already gives the activity. Guard both selection and
+  // hover before the card refresh, including the first frame after switching.
+  const activityTag = '(S||p.id===Wa)&&!ln(se,p.id)?.speaking&&!hn(se,p.id)';
+  replaceOnce(activityTag, 'p.id!==se.followId&&' + activityTag);
+
   // Flat Moonrise only. Compose after camera travel and before drawing the
   // world and bubbles. Bookmarks must store the view before the sheet opened.
   const bookmark = 'function rp(){ja||!tt';
