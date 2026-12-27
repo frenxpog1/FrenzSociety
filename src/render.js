@@ -1,3 +1,4 @@
+import { journal } from './journal.js';
 import { reactionFor } from './moments.js';
 import { feelings, speakerFor } from './dialogue.js';
 import { drawResidentPortrait as drawPortrait } from "./diorama/portrait.js";
@@ -183,26 +184,7 @@ export function renderDetails(state, els, openFriendModalFn) {
 }
 
 export function renderConversations(state, els) {
-  els.conversationList.innerHTML = "";
-  if (state.conversations.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "conversation empty";
-    empty.textContent = "People will talk here when they meet during free time.";
-    els.conversationList.appendChild(empty);
-    return;
-  }
-
-  state.conversations.forEach((conversation) => {
-    const item = document.createElement("article");
-    item.className = "conversation";
-    item.innerHTML = `
-      <span>${conversation.stamp} · ${conversation.people}</span>
-      ${conversation.lines
-        .map((line) => `<p><strong>${line.speaker}:</strong> ${line.text}</p>`)
-        .join("")}
-    `;
-    els.conversationList.appendChild(item);
-  });
+  journal.chats(state, els.conversationList);
 }
 
 export function renderLog(state, els) {
