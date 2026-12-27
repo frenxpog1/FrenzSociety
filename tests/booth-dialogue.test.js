@@ -58,6 +58,9 @@ test('hosted bubble paint and selection share the relocated bounds only during f
   }
   assert.ok(frame() < 216);
   drawer.hidden=true;
+  card.hidden=true;
+  assert.equal(frame(),297, "first frame before the card appears");
+  card.hidden=false;
   assert.equal(frame(),297);
   assert.ok(frame(false) < 216);
   state.motion[1].pose='dance';

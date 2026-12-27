@@ -42,7 +42,9 @@ export function installBoothDialogue(replaceOnce) {
       if (sheet) {
         const card = document.getElementById(state.followId ? "followCard" : "storyPopup");
         if (!card.hidden) top = card.getBoundingClientRect().top;
-        else if (state.followId) top = h - 252;
+        // Watch moves the camera one frame before showing the card.
+        // Match the short split-screen rule until the real bounds exist.
+        else if (state.followId) top = h - (w <= 540 && h <= 570 ? 200 : 252);
       }
       return boothSlot(center, point.x, scale, w, h, width, height, sheet, top);
     }
