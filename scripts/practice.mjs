@@ -2,6 +2,7 @@
 // Fail on bundle drift instead of shipping partial instructions about saves.
 import { createLoungeGesture } from './lounge-gesture.mjs';
 import { journalFrame } from './journal-frame.mjs';
+import { installWatch } from './watch.mjs';
 import { createJournal } from '../src/journal.js';
 
 export function hostedPractice(scene) {
@@ -104,6 +105,8 @@ export function hostedPractice(scene) {
   replaceOnce('for(let P of J.lines){let $=wi(I,"p");wi($,"strong",P.speaker),wi($,"span",P.text)}',
     'liveJournal.exchange(t,J,I,te.firstElementChild);');
   replaceOnce('function de(J){let pe=u.update();', 'function de(J){liveJournal.update(t);let pe=u.update();');
+  installWatch(replaceOnce);
+
   // Change only the far arm. The near wrist still anchors the sip and glass.
   const resident = 'function Fh(t,e,n,i,o={}){';
   replaceOnce(resident, `const loungeGesture=(${createLoungeGesture})();
