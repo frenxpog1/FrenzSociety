@@ -1,5 +1,6 @@
 // Moonrise is a self-contained practice build. Keep its offline copy portable.
 // Fail on bundle drift instead of shipping partial instructions about saves.
+import { journalFrame } from './journal-frame.mjs';
 import { createJournal } from '../src/journal.js';
 
 export function hostedPractice(scene) {
@@ -102,5 +103,15 @@ export function hostedPractice(scene) {
   replaceOnce('for(let P of J.lines){let $=wi(I,"p");wi($,"strong",P.speaker),wi($,"span",P.text)}',
     'liveJournal.exchange(t,J,I,te.firstElementChild);');
   replaceOnce('function de(J){let pe=u.update();', 'function de(J){liveJournal.update(t);let pe=u.update();');
+  // Flat Moonrise only. Compose after camera travel and before drawing the
+  // world and bubbles. Bookmarks must store the view before the sheet opened.
+  const bookmark = 'function rp(){ja||!tt';
+  replaceOnce(bookmark, `const clubFrame=(${journalFrame})(Le,document.querySelector("#drawer"));
+    function rp(){clubFrame.restore();ja||!tt`);
+  const resize = 'function qa(t=!1){if(!tt)return;';
+  replaceOnce(resize, resize + 'clubFrame.resize();');
+  replaceOnce('Le.y=fe(Le.y,-e,e)', 'Le.y=fe(Le.y,clubFrame.lowerLimit(-e),e)');
+  const draw = '_5=t,xw(t);';
+  replaceOnce(draw, draw + 'if(!$e)clubFrame.draw(se,Cn===nn&&!kr&&se.activeChat?.placeId===nn,He,ze,Ne,ur,Rt,Tt);');
   return scene;
 }
