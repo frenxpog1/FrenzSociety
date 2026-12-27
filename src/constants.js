@@ -88,6 +88,8 @@ export const gameConfig = {
   serialKillerKillInterval: 3,     // Serial killer kills every 3 days
 };
 
+export const moonrise = { id: "moonrise", type: "club", name: "Moonrise", ...toPercent(236,1360) };
+
 export const buildings = [
   ...Array.from({ length: 10 }, (_, index) => ({
     id: `house-${index + 1}`,
@@ -108,4 +110,5 @@ export const buildings = [
   { id: "hospital-1", type: "hospital", name: "Town Hospital", ...toPercent(1740, 310) },
   { id: "casino-1", type: "casino", name: "Casino", ...toPercent(200, 780) },
   { id: "graveyard-1", type: "graveyard", name: "Town Graveyard", ...toPercent(1550, 160) },
+  { ...moonrise },
 ];

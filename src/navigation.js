@@ -1,3 +1,5 @@
+import { marketFrontages } from "./market-plan.js";
+import { publicWalks } from "./lanes.js";
 import { WORLD } from "./spaces.js";
 import {
   STREETS,
@@ -5,12 +7,14 @@ import {
   buildingDoor,
   nearestPavement,
   toPercent,
+  toPixels,
 } from "./layout.js";
 const STEP = 20,
   COLS = WORLD.width / STEP,
   ROWS = WORLD.height / STEP;
 let gridKey = "",
   blocked,
+  walkway,
   cache = new Map();
 function signature(buildings) {
   return buildings.map((b) => `${b.id}:${b.x}:${b.y}`).join("|");
@@ -21,8 +25,30 @@ function prepare(buildings) {
   gridKey = key;
   cache.clear();
   blocked = new Uint8Array(COLS * ROWS);
-  for (const b of buildings) {
-    const r = buildingBounds(b, 5);
+  walkway = new Uint8Array(COLS * ROWS);
+  for (const route of publicWalks(buildings)) {
+    for (let i=1;i<route.length;i++) {
+      const a=cell({x:route[i-1][0],y:route[i-1][1]});
+      const b=cell({x:route[i][0],y:route[i][1]});
+      for (let y=Math.min(a.y,b.y);y<=Math.max(a.y,b.y);y++)
+        for(let x=Math.min(a.x,b.x);x<=Math.max(a.x,b.x);x++) walkway[y*COLS+x]=1;
+    }
+  }
+  const obstacles = buildings.map(b => buildingBounds(b, 5));
+  // Keep shortcuts out of the glasshouse, the two park cottages and the
+  // produce sheds. A player-built lot replaces its entire scenic parcel.
+  for (const [x,y,w,d,top,bottom] of [
+    [2049,701,236,303,565,670], [1037,782,66,72,756,808],
+    [1142,785,74,70,759,811], [579,691,80,50,671,703], [661,691,80,50,671,703],
+  ]) {
+    if (obstacles.some(r=>r.left<x+w/2 && r.right>x-w/2 && r.top<y+d/2 && r.bottom>y-d/2)) continue;
+    obstacles.push({left:x-w/2+2,right:x+w/2-2,top,bottom});
+  }
+  for (const {bounds} of marketFrontages(buildings)) {
+    // Pedestrians can pass under the awnings but not through shop walls.
+    obstacles.push({ ...bounds, bottom: bounds.bottom - 12 });
+  }
+  for (const r of obstacles) {
     for (
       let y = Math.max(0, Math.floor(r.top / STEP));
       y <= Math.min(ROWS - 1, Math.ceil(r.bottom / STEP));
@@ -54,7 +80,7 @@ function cost(x, y) {
   if (zebra) return 1.15;
   if (d >= 32 && d <= 58) return 1;
   if (d < 32) return 14;
-  return 3.5;
+  return walkway[y*COLS+x] ? 1.15 : 3.5;
 }
 function cell(p) {
   return {

@@ -1,3 +1,4 @@
+import { CLUB_ID, clubOpen, joinParty } from "./nightlife.js";
 import { nearbyVictim } from './crime.js';
 import { reactionFor, recordMoment } from './moments.js';
 import { settleFinances } from './economy.js';
@@ -333,13 +334,16 @@ export function updatePerson(person, state, addLogFn, { tryRobbery, skipTravel =
   }
 
   if (next.hunger >= 62 && next.money >= gameConfig.mealCost) {
-    const cafeOpen = state.hour>=10 && state.hour<20;
+    // The last server signs off at six. A home dinner restores enough
+    // energy for a night out instead of stranding new orders in the queue.
+    const cafeOpen = state.hour >= 10 && state.hour < 18;
+    const dinner = clubOpen(state.hour);
     const restaurantWorker = next.job?.building==='restaurant' && isWorkHour(next,state.hour);
     if(cafeOpen && !restaurantWorker) return requestMeal(next);
     next.money -= gameConfig.mealCost;
     next.mealsMissed = 0;
     next.hunger = clamp(next.hunger - 42, 0, 100);
-    next.energy = clamp(next.energy + 4, 0, 100);
+    next.energy = clamp(next.energy + (dinner ? 14 : 4), 0, 100);
     next.happiness = clamp(next.happiness + 6, 0, 100);
     if (next.sick && next.happiness >= 45 && Math.random() < 0.18) {
       next.sick = false;
@@ -347,7 +351,7 @@ export function updatePerson(person, state, addLogFn, { tryRobbery, skipTravel =
       addLogFn(`${next.name} recovered after eating and feeling better.`);
     }
     next.locationId = restaurantWorker ? 'restaurant' : (next.homeId || 'town-square');
-    next.status = restaurantWorker ? 'Eating a staff meal' : 'Eating breakfast';
+    next.status = restaurantWorker ? 'Eating a staff meal' : dinner ? 'Eating dinner' : 'Eating breakfast';
     if (next.hunger <= 25) {
       addLogFn(`${next.name} bought food for ${gameConfig.mealCost}.`);
     }
@@ -443,13 +447,21 @@ export function updatePerson(person, state, addLogFn, { tryRobbery, skipTravel =
     return next;
   }
 
+  // A late set can run past bedtime, but never takes priority over a
+  // shift, dinner, an illness or exhaustion. Keep the same place in transit.
+  const availableTonight = clubOpen(state.hour) && !next.sick && !isWorkHour(next, state.hour)
+    && next.energy > 18 && getBuilding(CLUB_ID)?.type === "club";
+  if (availableTonight && next.locationId === CLUB_ID && next.danceSpot != null &&
+      (state.hour < 22 || next.trait !== "Early Bird")) return next;
+
   let shouldSleep = false;
   if (next.job && next.job.starts > next.job.ends) {
     // Night shift (e.g. 18 to 6). Sleep during the day, e.g. 8 to 16
     shouldSleep = (state.hour >= 8 && state.hour < 16) || next.energy <= 18;
   } else {
     // Normal schedule
-    shouldSleep = (state.hour >= 22 || state.hour < 6 || next.energy <= 18);
+    const bedtime = availableTonight && next.trait !== "Early Bird" ? 23 : 22;
+    shouldSleep = (state.hour >= bedtime || state.hour < 6 || next.energy <= 18);
   }
 
   if (shouldSleep && !isWorkHour(next, state.hour)) {
@@ -559,6 +571,14 @@ export function updatePerson(person, state, addLogFn, { tryRobbery, skipTravel =
     next.energy = clamp(next.energy - 10, 0, 100);
     next.happiness = clamp(next.happiness - 8, 0, 100);
     return next;
+  }
+
+  // Night owls and social residents often head straight to the river.
+  // Leave time to get there before the last set ends at midnight.
+  if (availableTonight && state.hour < 23) {
+    const chance = ["Night Owl", "Social"].includes(next.trait) ? .78 :
+      next.trait === "Early Bird" || next.gamblingAddiction > 15 ? .32 : .62;
+    if (Math.random() > 1 - chance && joinParty(next, state.people, {queue:true, enRoute:true})) return next;
   }
 
   // Evening entertainment and casino visits

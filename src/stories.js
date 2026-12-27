@@ -113,7 +113,7 @@ export function initStories(state, selectPerson, notify) {
     const p = driver();
     document.querySelector('.map-options').open=false;
     if (p) selectPerson(p.id);
-    else notify('The bus needs a driver. Check back after the next hiring round.');
+    else notify('The jeepney needs a driver. Check back after the next hiring round.');
   }
   el('findBus').addEventListener('click',followBus);
   el('routeCard').addEventListener('click',followBus);
@@ -258,7 +258,7 @@ export function initStories(state, selectPerson, notify) {
     const bus = driver();
     const route = el('routeCard');
     route.hidden = !bus;
-    if (bus) set(route,'Follow '+bus.name+' · Town bus');
+    if (bus) set(route,'Follow '+bus.name+' · Route 01 jeepney');
     const followingBus = bus && state.followId===bus.id && state.motion[bus.id]?.vehicle==='bus';
     const riders = followingBus ? state.people.filter(p=>p.alive && state.motion[p.id]?.vehicle==='passenger') : [];
     const key = riders.map(p=>p.id).join(',');

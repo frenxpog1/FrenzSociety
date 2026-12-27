@@ -1,10 +1,19 @@
+import { atPier, biteAt, packAt } from "./fishing.js";
 import { restoreTransit } from './transit.js';
 import { decodeCrimeEncounters } from './crime.js';
+import { newTransport, placeOccupants } from './police-transport.js';
 import { homeStyles } from "./home-design.js";
 // Versioned saves contain gameplay data only. Timers, DOM and wall-clock deadlines are never restored.
-import { placementIssue } from "./layout.js";
-export const SAVE_KEY = "frenz-society.save.v1",
-  BACKUP_KEY = "frenz-society.backup.v1";
+import { moonrise } from "./constants.js";
+import { booth, checkSeconds, lineSpots, loungeSpots, phrase, styles } from "./nightlife.js";
+import { findBuildablePosition, placementIssue, toPixels } from "./layout.js";
+import { personTargets, roomSize } from "./spaces.js";
+// Willow Creek cannot decode the club or a police escort. Keep both of its
+// slots read-only so reverting to that build restores the pre-upgrade town.
+export const LEGACY_SAVE_KEY = "frenz-society.save.v1";
+export const LEGACY_BACKUP_KEY = "frenz-society.backup.v1";
+export const SAVE_KEY = "frenz-society.save.v2";
+export const BACKUP_KEY = "frenz-society.backup.v2";
 const MAX_BYTES = 2_000_000;
 const types = new Set([
   "home",
@@ -17,6 +26,7 @@ const types = new Set([
   "jail",
   "hospital",
   "casino",
+  "club",
   "graveyard",
 ]);
 const stages = new Set([
@@ -66,6 +76,38 @@ function incidentRef(item) {
     fail('Invalid incident reference.');
   return { incidentId: item.incidentId };
 }
+function decodeGatherings(raw, people, buildings, encounters) {
+  const residents = new Map(people.map(p => [p.id,p]));
+  const venues = new Set();
+  const reserved = new Set(encounters.flatMap(c => [c.robberId,c.victimId,c.officerId,c.witnessId]));
+  return array(raw ?? [], 2, "gatherings").map(g => {
+    if (!isObject(g) || !["wedding","memorial"].includes(g.kind) ||
+        !["travelling","ceremony"].includes(g.phase)) fail("Invalid gathering.");
+    const wedding = g.kind === "wedding", limit = wedding ? 18 : 14;
+    const placeId = id(g.placeId);
+    if (venues.has(placeId) || !buildings.some(b => b.id === placeId &&
+      b.type === (wedding ? "church" : "graveyard"))) fail("Invalid gathering venue.");
+    venues.add(placeId);
+    const subjectIds = array(g.subjectIds, wedding ? 2 : 600, "gathering subjects").map(id);
+    const guestIds = array(g.guestIds, limit, "guests").map(id);
+    const pendingIds = array(g.pendingIds ?? [], limit, "pending invitations").map(id);
+    const all = [...subjectIds,...guestIds,...pendingIds];
+    if (subjectIds.length < (wedding ? 2 : 1) || guestIds.length + pendingIds.length > limit ||
+        new Set(all).size !== all.length || !all.every(key => residents.has(key)) ||
+        (g.phase === "ceremony" && pendingIds.length)) fail("Invalid gathering list.");
+    if (!wedding && subjectIds.some(key => residents.get(key).alive)) fail("Invalid memorial.");
+    for (const key of wedding ? [...subjectIds,...guestIds] : guestIds) {
+      const p = residents.get(key);
+      const role = !wedding ? "Mourning" : subjectIds.includes(key) ? "Getting Married" : "Attending Wedding";
+      if (!p.alive || p.locationId !== placeId || p.status !== role || reserved.has(key) ||
+          p.mealOrder || p.jailHoursRemaining || p.casinoVisit || p.fishing ||
+          (role === "Getting Married" && p.isChild)) fail("Invalid gathering participant.");
+      reserved.add(key);
+    }
+    return {kind:g.kind,placeId,subjectIds,guestIds,pendingIds,phase:g.phase,
+      elapsed:number(g.elapsed,0,112,"gathering time")};
+  });
+}
 function job(x, places) {
   if (x == null) return null;
   if (!isObject(x)) fail("Invalid job.");
@@ -94,6 +136,7 @@ export function createSnapshot(state, buildings, jobs, now = new Date()) {
     "motion",
     "crimeEncounters",
     "pendingCrimeDeaths",
+    "gatherings",
     "eventLog",
     "conversations",
     "recentEvents",
@@ -121,7 +164,7 @@ export function createSnapshot(state, buildings, jobs, now = new Date()) {
     if (state[key] !== undefined) data[key] = state[key];
   return {
     format: "frenz-society",
-    version: 1,
+    version: 2,
     savedAt: now.toISOString(),
     town: structuredClone({ ...data, buildings, jobs }),
   };
@@ -137,7 +180,8 @@ export function decodeSnapshot(raw) {
   }
   if (
     file?.format !== "frenz-society" ||
-    file.version !== 1 ||
+    // Earlier local exports already included Moonrise under version 1.
+    (file.version !== 1 && file.version !== 2) ||
     !isObject(file.town)
   )
     fail("This town save version is not supported.");
@@ -168,6 +212,14 @@ export function decodeSnapshot(raw) {
     return record;
   });
   unique(buildings, "buildings");
+  // Existing towns may already have a home on the riverside parcel.
+  // Never displace a player lot, or exceed the save format’s building limit.
+  if (buildings.some(b => b.type === "club" && b.id !== moonrise.id))
+    fail("Invalid dance club identifier.");
+  if (buildings.length < 100 && !buildings.some(b => b.id === moonrise.id)) {
+    const site = placementIssue(moonrise, buildings) ? findBuildablePosition("club", buildings) : moonrise;
+    if (site) buildings.push({ ...moonrise, ...site });
+  }
   const places = new Set(buildings.map((b) => b.id));
   for (const b of buildings)
     if (placementIssue(b, buildings))
@@ -203,6 +255,7 @@ export function decodeSnapshot(raw) {
     "isCareerCriminal",
     "isSerialKiller",
   ];
+  const reserved = new Set();
   const people = array(t.people, 600, "resident list").map((p) => {
     if (!isObject(p)) fail("Invalid resident.");
     const result = { id: id(p.id) };
@@ -228,6 +281,24 @@ export function decodeSnapshot(raw) {
     }
     result.homeId = optionalId(p.homeId);
     result.locationId = optionalId(p.locationId) || "town-square";
+    if (result.alive && result.locationId === moonrise.id && buildings.some(b => b.type === "club")) {
+      if (!Number.isInteger(p.danceSpot) || p.danceSpot < 0 || p.danceSpot > booth + loungeSpots.length || reserved.has(p.danceSpot))
+        fail("Invalid or duplicate dance floor position.");
+      reserved.add(p.danceSpot);
+      result.danceSpot = p.danceSpot;
+      if (p.doorSeconds != null) {
+        result.doorSeconds = number(p.doorSeconds, 0, checkSeconds, "door check");
+        if (p.lineIndex != null) {
+          if (!Number.isInteger(p.lineIndex) || p.lineIndex < 0 || p.lineIndex >= lineSpots.length)
+            fail("Invalid Moonrise queue position.");
+          result.lineIndex = p.lineIndex;
+        }
+        if (p.lineIndex !== 0 && p.doorSeconds !== 0) fail("Only the first guest can check in.");
+      }
+      if (p.danceSpot < booth && Number.isInteger(p.danceMove) && p.danceMove >= 0 && p.danceMove < styles.length)
+        result.danceMove = p.danceMove;
+      result.partySeconds = number(p.partySeconds ?? 0, 0, phrase, "dance time");
+    }
     if (
       (result.homeId && !places.has(result.homeId)) ||
       !places.has(result.locationId)
@@ -250,6 +321,16 @@ export function decodeSnapshot(raw) {
           buildings.find(b=>b.id===result.locationId)?.type !== 'casino' || p.mealOrder)
         fail("Invalid casino visit.");
       result.casinoVisit = p.casinoVisit;
+    }
+    if (p.fishing && p.alive) {
+      const f = p.fishing;
+      if (!isObject(f) || p.mealOrder || p.casinoVisit || p.jailHoursRemaining || p.isChild ||
+          result.locationId!=="town-square" || !atPier({...result,fishing:f}) ||
+          (f.result != null && !["catch","miss"].includes(f.result)) ||
+          (f.elapsed >= biteAt) !== !!f.result || !Number.isInteger(f.started) || f.started>t.day*24+t.hour)
+        fail("Invalid fishing trip.");
+      result.fishing = {elapsed:number(f.elapsed,0,packAt,"fishing progress"),started:number(f.started,0,3e9,"fishing time")};
+      if (f.result) result.fishing.result=f.result;
     }
     if (p.mealOrder && p.alive) {
       const o = p.mealOrder;
@@ -274,6 +355,10 @@ export function decodeSnapshot(raw) {
     return result;
   });
   unique(people, "residents");
+  const waiting = people.filter(p => p.doorSeconds != null);
+  const line = waiting.filter(p => p.lineIndex != null);
+  if (waiting.length > lineSpots.length || new Set(line.map(p => p.lineIndex)).size !== line.length)
+    fail("Invalid or duplicate Moonrise queue position.");
   const assigned = people
     .filter((p) => p.mealOrder?.seat != null)
     .map((p) => p.mealOrder.seat);
@@ -296,6 +381,7 @@ export function decodeSnapshot(raw) {
     for (const k of ["crush", "close", "enemy", "couple"]) value[k] = !!r[k];
     relationships[key] = value;
   }
+  if (people.filter(atPier).length>1) fail("Duplicate fishing spot.");
   const motion = {};
   if (isObject(t.motion))
     for (const p of people) {
@@ -385,8 +471,44 @@ export function decodeSnapshot(raw) {
     hour = number(t.hour, 0, 23, "hour");
   if (!Number.isInteger(day) || !Number.isInteger(hour))
     fail("Invalid town clock.");
-  const crimeEncounters = decodeCrimeEncounters(t.crimeEncounters, people, places);
+  const crimeEncounters = decodeCrimeEncounters(t.crimeEncounters, people, places, buildings);
+  // Older towns released the officer before the trip. If the save caught a
+  // lone prisoner still outside, finish that transfer like an explicit time
+  // skip. Never take an officer away from a different assignment on reload.
+  const jail=buildings.find(b=>b.id==='jail-1');
+  const center=toPixels(jail), [width,depth]=roomSize(jail);
+  let targets;
+  for (const p of people) {
+    if (!p.alive || !p.jailHoursRemaining || p.locationId!==jail.id || !motion[p.id] ||
+        crimeEncounters.some(c=>c.robberId===p.id)) continue;
+    const point=toPixels(motion[p.id]);
+    if (Math.abs(point.x-center.x)<width/2 && Math.abs(point.y-center.y)<depth/2) continue;
+    targets ??= personTargets({people},buildings);
+    const spot=targets[p.id];
+    motion[p.id]={...spot,locationId:jail.id,finalX:spot.x,finalY:spot.y,stationFacing:spot.facing,route:[]};
+    p.status='In Jail ('+p.jailHoursRemaining+'h left)';
+  }
   for (const c of crimeEncounters) {
+    if (c.phase === 'escort') {
+      for (const key of [c.robberId,c.officerId]) {
+        const m=motion[key];
+        if (!m || m.vehicle || m.waitingBus || m.mode === 'driver' ||
+            m.route.some(p=>p.vehicle || p.board!=null))
+          fail('Invalid police escort in save.');
+        // Preserve the last few steps around the rear door even after the
+        // passenger has reached the curb and has no waypoints left.
+        if (c.transport && t.motion[key].mode === 'escort') m.mode='escort';
+      }
+      // A walking escort saved by an older build can board at the nearest curb.
+      c.transport ??= newTransport(motion[c.robberId]);
+      if (['boarding','driving','unloading'].includes(c.transport.stage)) {
+        for (const id of [c.robberId,c.officerId]) {
+          motion[id].mode='escort';
+          motion[id].route=[];
+        }
+        placeOccupants({motion,activitySeconds},c);
+      }
+    }
     // Older v1 saves lack case timestamps. Match only a recent threat at the
     // same coordinates for the same participants, never a casino loss or a
     // previous day's log entry. At 30×, the 25-second scene cap spans <5 hours.
@@ -428,6 +550,7 @@ export function decodeSnapshot(raw) {
       relationships,
       motion,
       crimeEncounters,
+      gatherings:decodeGatherings(t.gatherings, people, buildings, crimeEncounters),
       pendingCrimeDeaths: array(t.pendingCrimeDeaths || [], 100, 'pending deaths').map(value => {
         if (!people.some(p => p.id === value && !p.alive)) fail('Invalid pending death.');
         return value;
@@ -474,37 +597,54 @@ export function saveLocal(state, buildings, jobs, storage) {
       throw new Error(
         "Browser storage is unavailable. Download a save to keep this town.",
       );
-    const raw = JSON.stringify(createSnapshot(state, buildings, jobs));
+    const snapshot = createSnapshot(state, buildings, jobs);
+    const raw = JSON.stringify(snapshot);
     if (raw.length > MAX_BYTES)
       throw new Error("This town is too large for a local save.");
+    // A failed round trip must not replace either working slot.
+    decodeSnapshot(raw);
     const previous = storage.getItem(SAVE_KEY);
-    if (previous) {
-      try {
-        const before = JSON.parse(previous),
-          after = JSON.parse(raw);
-        if (JSON.stringify(before.town) === JSON.stringify(after.town)) {
-          decodeSnapshot(previous);
-          return { ok: true, savedAt: before.savedAt };
-        }
-      } catch {}
-    }
-    if (previous) {
+    if (previous != null) {
+      let valid = false;
       try {
         decodeSnapshot(previous);
+        valid = true;
+      } catch {
+        // Recovery from a damaged primary must leave the good backup intact.
+      }
+      if (valid) {
+        const before = JSON.parse(previous);
+        if (JSON.stringify(before.town) === JSON.stringify(snapshot.town))
+          return { ok: true, savedAt: before.savedAt };
+        // If quota prevents protecting the last save, leave it in place.
         storage.setItem(BACKUP_KEY, previous);
-      } catch {}
+      }
     }
     storage.setItem(SAVE_KEY, raw);
-    return { ok: true, savedAt: new Date().toISOString() };
+    return { ok: true, savedAt: snapshot.savedAt };
   } catch (error) {
     return { ok: false, error: error.message };
   }
 }
 export function readLocal(storage, backup = false) {
   try {
-    const raw = storage?.getItem(backup ? BACKUP_KEY : SAVE_KEY);
-    if (!raw) return { ok: false, empty: true };
-    return { ok: true, snapshot: decodeSnapshot(raw) };
+    // Choose the pair together. A lost or damaged v2 primary should recover
+    // from v2 backup, never silently revert to a much older v1 town.
+    let primary = storage?.getItem(SAVE_KEY);
+    let previous = storage?.getItem(BACKUP_KEY);
+    const legacy = primary == null && previous == null;
+    if (legacy) {
+      primary = storage?.getItem(LEGACY_SAVE_KEY);
+      previous = storage?.getItem(LEGACY_BACKUP_KEY);
+    }
+    const raw = backup ? previous : primary;
+    if (raw == null) {
+      // Startup asks for a backup on a read error, but starts a fresh town
+      // when storage is empty. A backup on its own is still recoverable.
+      if (!backup && previous != null) fail("Only the backup remains.");
+      return { ok: false, empty: true };
+    }
+    return { ok: true, snapshot: decodeSnapshot(raw), legacy };
   } catch (error) {
     return { ok: false, error: error.message };
   }

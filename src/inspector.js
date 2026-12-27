@@ -1,3 +1,4 @@
+import { clubOpen, floorSpots } from "./nightlife.js";
 import { homeStyles, setHomeStyle } from "./home-design.js";
 import { buildings } from './constants.js';
 import { toPixels } from './layout.js';
@@ -14,6 +15,7 @@ const descriptions = {
   police: ['PUBLIC SAFETY', 'The town’s police station.'],
   jail: ['PUBLIC SAFETY', 'Residents serving their sentence.'],
   square: ['PUBLIC SPACE', 'An open space for a break and a conversation.'],
+  club: ['NIGHTLIFE', 'Open from 18:00 to midnight. The guard lets guests in one at a time for dancing and drinks on the terrace. Follow a dancer to change moves.'],
   casino: ['LEISURE', 'Games, drinks, and a little risk.'],
   graveyard: ['MEMORIAL', 'A place to remember past residents.'],
 };
@@ -26,11 +28,14 @@ export function buildingSummary(building, state) {
     const inside = !!point && Math.abs(point.x - center.x) <= w / 2 && Math.abs(point.y - center.y) <= h / 2;
     const leaving = person.locationId !== building.id;
     const positioning = m && Number.isFinite(m.finalX) && Number.isFinite(m.finalY) && Math.hypot(m.x - m.finalX, m.y - m.finalY) > .65;
-    return { person, inside, action: inside ? (leaving ? 'Leaving for ' + (buildings.find(b => b.id === person.locationId)?.name || 'town') : positioning ? 'Getting into position' : activityText(person)) : m?.vehicle || m?.waitingBus ? residentActivity(state,person) : 'On the way' };
+    return { person, inside, action: inside ? (leaving ? 'Leaving for ' + (buildings.find(b => b.id === person.locationId)?.name || 'town') : positioning ? 'Getting into position' : activityText(person)) : m?.vehicle || m?.waitingBus || m?.mode==='escort' ? residentActivity(state,person) : 'On the way' };
   }).filter(v => v.inside || v.person.locationId === building.id && !['On Patrol','Driving the town bus'].includes(v.person.status));
   const assigned = alive.filter(p => building.type === 'home' ? p.homeId === building.id : p.job?.building === building.id);
   const present = visitors.filter(v => v.inside).length;
   const facts = [['Inside now', present], ['On the way', visitors.length - present]];
+  if (building.type === 'club') {
+    facts.push(['Dance floor', clubOpen(state.hour) ? 'Open' : 'Closed'], ['Dance spots', floorSpots.length]);
+  }
   if (building.type === 'home') facts.push(['Residents', assigned.length], ['Housing capacity', building.capacity ?? 2]);
   else if (building.type === 'restaurant') {
     facts.push(['Dining seats', cafe.seats.length], ['Active orders', visitors.filter(v => v.person.mealOrder).length]);

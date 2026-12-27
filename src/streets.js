@@ -1,8 +1,11 @@
+import { publicWalks } from "./lanes.js";
+import { marketFrontages, shopNames } from "./market-plan.js";
 import { landscapePlots, plotBounds, drawLandscapePlots, drawRiverDetails, drawStreetDetails } from "./map-details.js";
 import { BUS_STOPS } from "./transit.js";
 import { characterAppearance } from "./characters.js";
+import { bank, landing, millAvailable, millLot } from "./fishing.js";
 import { WORLD, roomSize } from "./spaces.js";
-import { STREETS, buildingBounds, streetDistance, toPixels } from "./layout.js";
+import { STREETS, buildingBounds, intersects, streetDistance, toPixels } from "./layout.js";
 import { entrancePaths } from "./navigation.js";
 import { rounded, oval, stroke, gradient, shadow, text } from "./paint.js";
 const { width: W, height: H } = WORLD;
@@ -79,13 +82,17 @@ function busStops(ctx) {
   }
 }
 
+function steeringWheel(ctx, x, y) {
+  oval(ctx, x, y, 2.85, 2.5, tires);
+  oval(ctx, x, y, 1, 1, "#98b0b2");
+}
+
 // A roofless cabin lets the actual driver and riders stay visible from above.
 function occupant(ctx, a, x, y, steering = false) {
   ctx.save();
   ctx.translate(x, y);
   if (steering) {
-    oval(ctx, 0, -4.2, 2.85, 2.5, tires);
-    oval(ctx, 0, -4.2, 1, 1, "#98b0b2");
+    steeringWheel(ctx, 0, -4.2);
     for (const s of [-1, 1]) stroke(ctx, [[s * 3, 0], [s * 2.5, -4.3]], a.skin, 1.5);
   }
   rounded(ctx, -3.65, -1.7, 7.3, 4, 2, a.shirt);
@@ -95,6 +102,76 @@ function occupant(ctx, a, x, y, steering = false) {
     rounded(ctx, -2.6, -4.2, 5.2, 2.4, 1, tires);
     oval(ctx, 0, -.4, 3.2, 3, a.shirtShade);
     rounded(ctx, -2.3, -2.8, 4.6, .7, .3, gold);
+  }
+  ctx.restore();
+}
+
+// The patrol sedan faces north in this canvas, south in the simulation.
+const patrolAngle = car => Number.isFinite(car.angle) ? Math.PI - car.angle : roadAngle[car.facing] ?? 0;
+
+// Inverse of the canvas transform. Picking the rear bench follows the detainee
+// even when their normal standing hitbox would overlap the driver's seat.
+export function patrolRiderAt(car, point) {
+  const angle = patrolAngle(car), c = Math.cos(angle), s = Math.sin(angle);
+  const dx = point.x - car.x, dy = point.y - car.y;
+  const across = c * dx + s * dy, along = -s * dx + c * dy;
+  if (Math.abs(across) > 10 || Math.abs(along) > 20) return;
+  return along > 0 ? car.prisoner : car.driver;
+}
+
+// Keep both seats visible from above, as in the jeepney. The officer can be
+// standing outside the rear door while the suspect is already in the car.
+export function drawPatrolCar(ctx, car, time, followedId) {
+  const navy = "#163858", white = "#f5f4e9", stripe = "#efb83d";
+  ctx.save();
+  ctx.translate(car.x, car.y);
+  ctx.rotate(patrolAngle(car));
+  shadow(ctx, () => rounded(ctx, -10, -20, 20, 40, 4, navy, tires, .65), 5, 3, .27);
+  for (const s of [-1, 1]) {
+    for (const y of [-12, 12]) rounded(ctx, s * 9.7 - .8, y - 3, 1.6, 6, .7, tires);
+    rounded(ctx, s * 6.5 - 2, -19.5, 4, 1.65, .65, "#fff6c4");
+    rounded(ctx, s * 6.5 - 2, 17.8, 4, 1.8, .65, "#df4036");
+    rounded(ctx, s * 10 - 1.55, -9, 3.1, 2.2, .7, white, navy, .4);
+  }
+  rounded(ctx, -4.4, -19.6, 8.8, 1.7, .5, tires);
+  rounded(ctx, -3, 17.5, 6, 1.8, .4, cream);
+  text(ctx, "POLICE", 0, -13.8, 3.8, white, 850);
+  const glass = gradient(ctx, -8, -13, 16, 4, "#bddbe3", "#4a7389");
+  rounded(ctx, -8.7, -12.6, 17.4, 26, 2, glass);
+  rounded(ctx, -9.6, -10, 19.2, 20.3, 1, "#192b3a");
+  for (const s of [-1, 1]) {
+    for (const y of [-4.8, 5.2]) {
+      rounded(ctx, s * 4.4 - 3.85, y - 3.6, 7.7, 7.2, 1.6, "#4b6676");
+      rounded(ctx, s * 4.4 - 3.3, y + 2.2, 6.6, 1.4, .65, "#76909a");
+    }
+    for (const y of [-9.8, .15]) {
+      ctx.save();
+      ctx.translate(s * 9.45, y);
+      if (s === 1 && y > 0) ctx.rotate(-1.15 * car.door);
+      if (s === -1 && y < 0) ctx.rotate(1.15 * (car.driverDoor || 0));
+      rounded(ctx, -1, 0, 2, 9.65, .35, white, navy, .24);
+      rounded(ctx, s * .72 - .18, .15, .36, 9.35, .18, stripe);
+      rounded(ctx, -.38, 7.2, .76, 1.75, .32, navy);
+      ctx.restore();
+    }
+  }
+  if (!car.driver) steeringWheel(ctx, -4.4, -9);
+  for (const [person, x, y] of [[car.driver,-4.4,-4.8],[car.prisoner,4.4,5.2]]) {
+    if (!person) continue;
+    if (person.id === followedId) oval(ctx, x, y - .6, 4.4, 4.4, "#ffb344");
+    occupant(ctx, characterAppearance(person), x, y, person === car.driver);
+  }
+  // Freeze the alternating lamps with the simulation when paused.
+  const red = Math.cos(time * Math.PI * 3) > 0;
+  rounded(ctx, -8.25, -1.7, 16.5, 3.4, .8, tires);
+  rounded(ctx, -7.5, -1.4, 15, 2.8, .6, white);
+  for (const s of [-1, 1]) {
+    const bright = s < 0 ? red : !red;
+    const color = s < 0 ? (bright ? "#ff4742" : "#a4202b") : (bright ? "#3bafff" : "#14539b");
+    ctx.shadowBlur = bright ? 7 : 0;
+    ctx.shadowColor = color;
+    rounded(ctx, s * 4.5 - 3, -1.4, 6, 2.8, .6, color);
+    if (bright) rounded(ctx, s * 4.5 - 1.9, -.6, 3.8, .85, .4, "#ffffffce");
   }
   ctx.restore();
 }
@@ -167,7 +244,7 @@ export function drawVehicle(ctx, p, m, x, y, time, riders = []) {
   }
   ctx.rotate(roadAngle[m.facing] ?? 0);
   const bus = m.vehicle === "bus", w = bus ? 12 : 10.7, h = bus ? 32 : 22;
-  const paint = bus ? teal : color;
+  const paint = bus ? "#295c89" : color;
   shadow(ctx, () => rounded(ctx, -w, -h, w * 2, h * 2, 5, paint, tires, .65), 5, 3, .27);
   rounded(ctx, -w + 1.8, -h + 4, 2 * w - 3.6, 2 * h - 9, 3, bus ? cream : "#374955");
   rounded(ctx, -w + 2.7, -h + 5, 2 * w - 5.4, 2 * h - 11, 2, bus ? "#bb8554" : "#27363b");
@@ -177,7 +254,11 @@ export function drawVehicle(ctx, p, m, x, y, time, riders = []) {
     rounded(ctx, s * w - 1.65, -h + 8, 3.3, 3, 1, paint);
   }
   if (bus) {
-    rounded(ctx, -10, -31.5, 20, 4, 1.5, gold);
+    rounded(ctx, -10, -31.5, 20, 4, 1.5, "#c64130");
+    for (const side of [-1,1]) {
+      rounded(ctx,side*10.5-1,-26,2,50,.75,gold);
+      rounded(ctx,side*7-1.6,-31.5,3.2,1.4,.65,cream);
+    }
     rounded(ctx, -9.4, -28, 18.8, 3, 1, "#8ebac0");
     rounded(ctx, -8.5, -22, 8, 6, 2, "#794331");
     occupant(ctx, a, -4.6, -20, true);
@@ -187,8 +268,8 @@ export function drawVehicle(ctx, p, m, x, y, time, riders = []) {
       rounded(ctx, sx - 3.8, sy + 2, 7.6, 1.8, .8, "#dfa769");
       if (riders[i]) occupant(ctx, characterAppearance(riders[i]), sx, sy);
     }
-    rounded(ctx, -11, 25, 22, 6.5, 2, teal);
-    text(ctx, "BUS", 0, 30, 5.5, cream, 850);
+    rounded(ctx, -11, 25, 22, 6.5, 2, "#214f78");
+    text(ctx, "01", 0, 30, 5.5, cream, 850);
     if (Number.isInteger(m.busStop)) rounded(ctx, 8, -25, 7, 10, .8, gold);
   } else {
     rounded(ctx, -9, -18, 18, 10, 3, color);
@@ -358,6 +439,109 @@ function roadSurface(ctx) {
         }
     }
 }
+function drawShop(ctx, {index, x, y, width:w}) {
+  const left = x - w/2;
+  const paint = ["#35605c","#b38347","#984439","#23635d"][index];
+  const [top, bottom] = index%2 ? ["#576d7c","#344655"] : ["#ca714f","#9b4b37"];
+  rounded(ctx,left,y+12,w,34,1,"#d3c4a6");
+  rounded(ctx,left+1,y-20,w-2,40,2,bottom,"#fff0d0",1.5);
+  rounded(ctx,left+2,y-19,w-4,17,1,top);
+  stroke(ctx,[[left+2,y-2],[left+w-2,y-2]],"#edd1ad",1.3);
+  for (const dir of [-1,1]) {
+    const u=x+dir*(w/2-11);
+    rounded(ctx,u-5,y+2,10,9,1,"#f7dfb7");
+    rounded(ctx,u-3,y+3,6,6,1,"#455957");
+  }
+  rounded(ctx,x-18,y+7,36,10,1,paint,"#f1dfae");
+  text(ctx,shopNames[index],x,y+14,6,"#fff5d6",700);
+  const stripe=(w-4)/11;
+  for (let j=0;j<11;j++)
+    rounded(ctx,left+2+j*stripe,y+18,stripe+.25,13,1.5,j%2 ? "#fff0ce" : paint);
+  if (index===3) {
+    oval(ctx,left+w-4,y+5,11,11,"#f2d49a");
+    oval(ctx,left+w-4,y+5,9,9,"#3b7572");
+    oval(ctx,left+w-4,y+5,2,2,"#ecc376");
+  }
+}
+// Follow the bends of the race between the two road culverts. This layer
+// is cached with the streets. The moving tackle belongs to the angler.
+function drawMillPond(ctx) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(926, 524);
+  ctx.bezierCurveTo(922, 568, 944, 612, 879, 631);
+  ctx.bezierCurveTo(837, 668, 912, 705, 862, 749);
+  ctx.bezierCurveTo(835, 807, 910, 830, 919, 848);
+  ctx.lineTo(925, 876);
+  ctx.lineTo(964, 876);
+  ctx.bezierCurveTo(926, 829, 991, 829, 986, 784);
+  ctx.bezierCurveTo(977, 726, 935, 753, 923, 699);
+  ctx.bezierCurveTo(921, 634, 976, 636, 968, 524);
+  ctx.closePath();
+  for (const [size, color] of [[10,"#a6a47c"], [5,"#83ad8c"]]) {
+    ctx.lineWidth = size; ctx.strokeStyle = color; ctx.stroke();
+  }
+  ctx.fillStyle = gradient(ctx, 850, 526, 120, 350, "#70b9af", "#408897");
+  ctx.fill();
+  ctx.clip();
+  for (let i = 0; i < 260; i++) {
+    const x = 850 + noise(i) * 135, y = 526 + noise(i + 22) * 350;
+    stroke(ctx, [[x,y], [x+3+noise(i+3)*10,y-.5]], i%3 ? "#e0fff035" : "#2a686b40", 1);
+  }
+  for (const [x,y] of [[868,762], [949,811], [885,798], [936,747]]) {
+    for (let i = 1; i <= 6; i++) {
+      const xx = x + Math.sin(i*2.4)*i*1.9, yy = y + Math.cos(i*2.4)*i*1.45;
+      oval(ctx, xx, yy+1, 3.6, 2.5, "#24585d63");
+      oval(ctx, xx, yy, 3.4, 2.4, i%2 ? "#85ac61" : "#a5bd70");
+    }
+    oval(ctx,x,y,2.1,1.6,"#ffd1b9");
+    oval(ctx,x,y,.9,.8,"#f9ac5f");
+  }
+  ctx.restore();
+  const trail = [[814,690],[847,697],[967,697],[987,721],[bank.x,748],[bank.x,807],[977,842],[977,876]];
+  stroke(ctx,trail,"#ae9573",12);
+  stroke(ctx,trail,"#ddc6a0",10);
+  // Red footbridge, clay tiles and paddle wheel above the landing.
+  rounded(ctx,858,687,82,25,2,"#653d31");
+  for (let i=0; i<16; i++) rounded(ctx,859+5*i,686,4.7,22,.5,i%3 ? "#bf8657" : "#d79e6d");
+  for (const y of [684,706]) {
+    stroke(ctx,[[859,y],[939,y]],"#a63f31",2.7);
+    for (let x=859; x<=939; x+=10) oval(ctx,x,y,1.5,1.5,"#f0c675");
+  }
+  shadow(ctx,()=>rounded(ctx,825,560,91,70,2,"#f2cea3","#684536",2));
+  for (const x of [841,871,901]) rounded(ctx,x-6,609,12,12,1,"#45625e","#98603d",1.4);
+  rounded(ctx,821,553,99,54,2,"#994336");
+  rounded(ctx,821,553,99,25,2,"#ce7049");
+  for (let x=824; x<919; x+=5) stroke(ctx,[[x,555],[x,605]],"#ec9b6355",1.3);
+  stroke(ctx,[[822,579],[919,579]],"#f7ae72",3);
+  rounded(ctx,886,617,24,39,3,"#54362e");
+  for (let i=0; i<8; i++) rounded(ctx,884,618+i*4.8,28,3,1,"#bc7d43");
+  stroke(ctx,[[882,637],[914,637]],"#453e35",3);
+
+  // Align the open side of the pier with the final westward step.
+  const {x,y} = landing;
+  shadow(ctx,()=>rounded(ctx,x-6,y-42,34,55,1,"#6c4030"),5,3,.28);
+  for (let i=0; i<11; i++) {
+    const v = y-42+i*5;
+    rounded(ctx,x-6,v,34,4.6,.4,i%3 ? "#b77f52" : "#d19a68");
+    stroke(ctx,[[x-5,v+.4],[x+27,v+.4]],"#efc58e",.5);
+    for (const u of [x-4,x+25]) oval(ctx,u,v+2,.44,.44,"#704131");
+  }
+  for (const u of [x-4,x+25]) for (const v of [y-40,y-16,y+10]) {
+    oval(ctx,u,v,2.1,2.6,"#613f30");
+    oval(ctx,u,v-1.4,2.1,1.8,"#e5c894");
+  }
+  // A skiff tied up north of the free casting lane.
+  stroke(ctx,[[x-4,y-41],[x-16,y-34]],"#705639",.9);
+  ctx.save(); ctx.translate(x-19,y-18); ctx.rotate(.18);
+  oval(ctx,1,2,8.5,17,"#204b5e66");
+  oval(ctx,0,0,8,17,"#f6e8cb");
+  oval(ctx,0,0,6.6,15.4,"#144f58");
+  oval(ctx,0,0,5.5,14,"#965437");
+  for (const v of [-6,6]) rounded(ctx,-5.5,v-1.5,11,3,.5,"#d0b995");
+  stroke(ctx,[[-4,-12],[7,8]],"#f4ce92",1.1);
+  ctx.restore();
+}
 export function drawEnvironment(ctx, buildings) {
   rounded(ctx, 0, 0, W, H, 0, gradient(ctx, 0, 0, W, H, "#aec4a0", "#91b497"));
   for (let i = 0; i < 60; i++) {
@@ -406,7 +590,13 @@ export function drawEnvironment(ctx, buildings) {
   }
   drawRiverDetails(ctx);
   const entrances = entrancePaths(buildings);
-  const plots = landscapePlots(buildings, entrances);
+  const shops = marketFrontages(buildings);
+  const [mx,my,mw,mh] = millLot;
+  const mill = millAvailable(buildings) && {left:mx-mw/2, right:mx+mw/2, top:my-mh/2, bottom:my+mh/2};
+  if (mill) drawMillPond(ctx);
+  const plots = landscapePlots(buildings, entrances).filter(plot =>
+    !(mill && intersects(plotBounds(plot),mill)) &&
+    !shops.some(({bounds})=>intersects(plotBounds(plot),bounds)));
   drawLandscapePlots(ctx, plots);
   // Door-to-sidewalk routes use the same obstacle-aware planner as residents.
   for (const { building, points } of entrances) {
@@ -418,8 +608,19 @@ export function drawEnvironment(ctx, buildings) {
     stroke(ctx, path, "#d4d7ca", 12);
     stroke(ctx, path, "#e6e6db80", 9);
   }
+  for (const route of publicWalks(buildings)) {
+    stroke(ctx,route,"#9c7659",20);
+    stroke(ctx,route,"#d4c6ae",16);
+  }
+  for (const site of shops) {
+    if (site.index !== 0 || !shops.some(other => other.index === 1 && other.square === site.square)) continue;
+    const {x,y} = toPixels(site.square);
+    rounded(ctx,x-6,y-128,32,74,1,"#d3c4a6");
+    for (let i=0;i<9;i++) stroke(ctx,[[x-5,y-126+i*8],[x+25,y-126+i*8]],"#ab977f",.7);
+  }
   roadSurface(ctx);
   drawStreetDetails(ctx);
+  for (const shop of shops) drawShop(ctx, shop);
   for (const y of STREETS.horizontal) {
     for (const dy of [-1, 1]) {
       stroke(
@@ -449,6 +650,8 @@ export function drawEnvironment(ctx, buildings) {
       r = 12 + noise(i * 5 + 2) * 11;
     if (
       streetDistance(x, y) < 68 ||
+      (mill && intersects({left:x-r,right:x+r,top:y-r,bottom:y+r},mill)) ||
+      shops.some(({bounds})=>intersects({left:x-r,right:x+r,top:y-r,bottom:y+r},bounds)) ||
       plots.some(plot => { const p = plotBounds(plot); return x+r > p.left && x-r < p.right && y+r > p.top && y-r < p.bottom; }) ||
       buildings.some((b) => {
         const p = buildingBounds(b, 30);

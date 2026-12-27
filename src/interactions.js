@@ -3,6 +3,7 @@ import { buildings, gameConfig } from './constants.js';
 import { randomItem, clamp } from './utils.js';
 import { recentSpeech } from './dialogue.js';
 import { getRelationship } from './relationships.js';
+import { atLounge } from './nightlife.js';
 
 export function getBuilding(id) {
   return buildings.find((building) => building.id === id);
@@ -107,38 +108,10 @@ export function updateRelationship(personA, personB, place, argued, relationship
     personA.money >= 20 && personB.money >= 20 && // Lowered from 20 to 10 - VERY easy to marry!
     Math.random() < 0.98 // Increased from 0.95 - almost guaranteed to marry when ready
   ) {
-    relation.couple = true;
-    
-    // Find the church
-    const church = buildings.find(b => b.type === "church");
-    
-    // Identify all mutual or individual friends to invite
-    const friendIds = people
-      .filter(p => {
-        if (!p.alive || p.mealOrder || p.casinoVisit || p.jailHoursRemaining || p.status === "Driving the town bus" || p.id === personA.id || p.id === personB.id) return false;
-        const relA = relationships[`${personA.id}|${p.id}`] || relationships[`${p.id}|${personA.id}`];
-        const relB = relationships[`${personB.id}|${p.id}`] || relationships[`${p.id}|${personB.id}`];
-        return (relA && relA.friendship >= gameConfig.friendThreshold) || 
-               (relB && relB.friendship >= gameConfig.friendThreshold);
-      })
-      .map(f => f.id);
-
-    const updatedPeople = people.map((person) => {
-      if (person.id === personA.id) {
-        return { ...person, partnerId: personB.id, money: person.money - 20, happiness: 100, locationId: church ? church.id : person.locationId, status: "Getting Married" };
-      }
-      if (person.id === personB.id) {
-        return { ...person, partnerId: personA.id, money: person.money - 20, homeId: personA.homeId, happiness: 100, locationId: church ? church.id : person.locationId, status: "Getting Married" };
-      }
-      if (friendIds.includes(person.id) && church) {
-        // Wedding guests get HUGE happiness boost to encourage more marriages
-        return { ...person, locationId: church.id, status: "Attending Wedding", happiness: clamp(person.happiness + 35, 0, 100) };
-      }
-      return person;
-    });
-    const event = { title: "Wedding Bells!", message: `💍 ${personA.name} and ${personB.name} got married! Their friends gathered at the Church to celebrate.` };
-    addLogFn(event.message);
-    return { relation, updatedPeople, event };
+    // Invite the two households now. The household, vows and wedding costs
+    // change only after both partners physically arrive at the church.
+    const event = { title:"Wedding invitation", message:`${personA.name} and ${personB.name} are heading to the church to exchange vows.` };
+    return { relation, updatedPeople:people, event };
   }
 
   return { relation, updatedPeople: people };
@@ -161,6 +134,10 @@ export function conversationFor(state, a, b, place, relation, argued = false) {
   const officer = pair.find(p => p.job?.title.includes("Police"));
   const driver = pair.find(p => p.job?.title === "Bus Driver");
   if (argued) {
+    if (place.type === "club" && atLounge(a)) offer(a, "argument", 5,
+      "Wasn’t that my drink?", "Mine had two limes.", "They both had two limes.");
+    else if (place.type === "club") offer(a, "argument", 5,
+      "That’s my foot!", "I thought you were turning left.", "Your other left.");
     if (place.type === "home") offer(a, "argument", 3,
       "You left the dishes again.", "I was about to do them.", "You said that last night.");
     if (place.type === "square") offer(a, "argument", 3,
@@ -223,6 +200,19 @@ export function conversationFor(state, a, b, place, relation, argued = false) {
       offer(a, "square", 2, "Is this end of the bench dry?", "It was until the wind changed.", "Let’s sit away from the fountain.");
       offer(a, "square", 2, "See that coin at the bottom?", "You’re not getting in there.", "I just wanted to make a wish.");
       offer(a, "square", 2, "Which way’s the café?", "Past the fountain. Follow your nose.");
+    }
+    if (place.type === "club" && atLounge(a)) {
+      offer(a, "drinks", 8, "What did you get?", "Calamansi soda. Try a sip.", "Oh, that’s sour!", "I asked for extra lime.");
+      offer(a, "drinks", 8, "A toast?", "To getting out of work on time.", "For once!", "Cheers!");
+      offer(a, "riverside", 8, "Look at the river.", "All those pink lights?", "Yeah. It looks like the sky’s upside down.");
+      offer(a, "drinks", 8, "Your ice is melting.", "I’ve been waiting for you to finish that story.", "Where was I?", "You’d just missed the bus.");
+      offer(a, "friends", 8, "Can you hear me over here?", "Much better. What were you saying?", "I said I like your shoes!", "Oh! I thought you said juice!");
+      offer(a, "friends", 8, "I thought you hated dancing.", "I do. I came for the company.", "And the free limes.");
+    } else if (place.type === "club") {
+      offer(a, "dance", 6, "How do you do that step?", "Heel, toe, then slide.", "Wait, slow down!", "Here. Follow me.");
+      offer(a, "dance", 6, "One more song?", "You said that three songs ago.", "And you’re still here.");
+      offer(a, "dance", 6, "You practiced that!", "In the kitchen. Every night.", "I knew it.");
+      offer(a, "dance", 6, "I can feel the bass in my knees.", "Are you sure that’s the bass?");
     }
     if (place.type === "restaurant") {
       offer(a, "food", 2, "What’s good here?", "Soup, if you get the crusty bread.", "Enough to dip?", "Ask for the end piece.");

@@ -14,7 +14,7 @@ import { buildCountryside } from "../src/diorama/countryside.js";
 import { drawLife } from "../src/diorama/life.js";
 import { MeshLambertMaterial } from "../src/vendor/three.module.min.js";
 
-const enclosed = buildings.filter((b) => !["square", "graveyard"].includes(b.type));
+const enclosed = buildings.filter((b) => !["square", "graveyard", "club"].includes(b.type));
 function lot(b) {
   const { x, y: z } = toPixels(b),
     [w, h] = roomSize(b);

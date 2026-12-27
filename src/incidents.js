@@ -37,11 +37,39 @@ export function liveIncidents(state, buildings) {
     const { id, victimId, robberId, officerId, phase, x, y } = c;
     const { placeId, placeName, near } = incidentLocation(c, buildings);
     const title = victim.name + ' is being robbed';
+    const officer = officerId && state.people.find(p => p.id === officerId);
+    const witness = c.witnessId && state.people.find(p => p.id === c.witnessId);
+    let update = '';
+    if (phase === 'threat' && witness)
+      update = witness.name + (c.called ? ' called the police.' : ' is calling the police.');
+    if (phase === 'respond' && officer)
+      update = 'Officer ' + officer.name + ' is on the way.';
+    if (phase === 'confront' && officer)
+      update = c.shotBy ? 'Shots fired.' : c.outcome === 'surrendered'
+        ? robber.name + ' is surrendering.' : 'Officer ' + officer.name + ' is on scene.';
     active.push({
       id, victimId, robberId, officerId, phase, x, y, placeId, placeName,
       day: c.startedDay ?? state.day, hour: c.startedHour ?? state.hour,
-      title, detail: title + ' ' + near + '.',
+      title, detail: title + ' ' + near + '.' + (update ? ' ' + update : ''),
     });
   }
   return active;
+}
+
+// The Live button has a 76 × 44 CSS pixel tap target. Keep it directly over
+// the incident and lift it past speech already painted in this frame.
+export function incidentMarkerPosition(point) {
+  const x = Math.round(point.x - 38);
+  const normal = Math.round(point.y - 48);
+  let y = normal;
+  for (const box of point.bubbles) {
+    if (x + 76 <= box.x || x >= box.x + box.width) continue;
+    if (y < box.y + box.height && y + 44 > box.y)
+      y = Math.floor(box.y - 48);
+  }
+  // A second bubble can occupy the new position. Leave the Journal and
+  // alert available until the speech clears instead of obscuring a reply.
+  const blocked = y !== normal && (y < 66 || point.bubbles.some(b =>
+    x < b.x + b.width && x + 76 > b.x && y < b.y + b.height && y + 44 > b.y));
+  return { x, y, hidden: blocked || x < -38 || x > point.width - 38 || normal < -35 || normal > point.height };
 }

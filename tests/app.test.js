@@ -94,6 +94,19 @@ function dismiss() {
     get("#closeEventModal").click();
   assert.ok(get("#eventModal").hidden);
 }
+test("the morning opens on moving commuters and café staff at the bakery", () => {
+  assert.equal(state.hour, 9);
+  assert.equal(state.people.length, 15);
+  const flow = Object.values(state.motion);
+  assert.ok(flow.some(m => m.vehicle === 'car' && m.route.length));
+  assert.ok(flow.some(m => m.vehicle === 'bus'));
+  assert.ok(flow.some(m => !m.vehicle && m.moved && m.route.length));
+  const breakfast = state.people.filter(p => p.status === 'Waiting for pandesal');
+  assert.equal(breakfast.length, 4);
+  assert.ok(breakfast.every(p => p.job.building === 'restaurant' && p.locationId === 'town-square'));
+  assert.equal(state.townTreasury, 0);
+  assert.ok(!state.moments.some(m => m.outcome === 'pandesal'));
+});
 test("arrival renders, preserves manual pause, and restart restores economy and buildings", () => {
   get("#toggleRun").click();
   assert.equal(state.running, false);
@@ -102,15 +115,15 @@ test("arrival renders, preserves manual pause, and restart restores economy and 
   dismiss();
   assert.equal(state.running, false);
   get("#addSchoolBtn").click();
-  assert.equal(buildings.length, 21, 'preview must not build immediately');
+  assert.equal(buildings.length, 22, 'preview must not build immediately');
   assert.doesNotThrow(() => drawWorld(100), 'construction preview renders without stopping the animation loop');
   get('#confirmConstruction').click();
-  assert.equal(buildings.length, 22);
+  assert.equal(buildings.length, 23);
   state.townTreasury = 1000;
   state.casinoBankroll = 2;
   get("#restart").click();
   get("#confirmNewTown").click();
-  assert.equal(buildings.length, 21);
+  assert.equal(buildings.length, 22);
   assert.equal(state.townTreasury, 0);
   assert.equal(state.casinoBankroll, 5000);
   assert.equal(state.people.length, 15);
@@ -458,6 +471,7 @@ test('the featured resident plays at walking pace and returning preserves the to
   assert.equal(state.speed,3);
   assert.equal(get('#currentSpeed').textContent,'3×');
 });
+
 test('the 2D activity tag paints after the night lighting and stays readable by day', async () => {
   const {followResident} = await import('../src/world.js');
   get('#restart').click();
@@ -488,4 +502,71 @@ test('the 2D activity tag paints after the night lighting and stays readable by 
     delete ctx.fillText;
     delete ctx.createRadialGradient;
   }
+});
+
+test('resident search filters indexed rows by name and job across redraws', () => {
+  get('#restart').click();
+  get('#confirmNewTown').click();
+  const input = get('#residentSearch'), list = get('#peopleList');
+  const visible = () => list.children.filter(card => !card.hidden);
+  const cards = [...list.children];
+  const search = value => {
+    input.value = value;
+    input.listeners.input();
+  };
+  search('  eLI  ');
+  assert.deepEqual(visible(), [cards[4]]);
+  assert.equal(get('#residentCount').textContent, '1');
+  search('driver   BUS');
+  const driver = state.people.findIndex(p => p.job?.title === 'Bus Driver');
+  assert.deepEqual(visible(), [cards[driver]]);
+  assert.ok(cards.every((card,i) => card === list.children[i]));
+  get('#stepHour').click();
+  assert.deepEqual(visible(), [list.children[driver]]);
+  search('not a resident');
+  assert.equal(get('#residentEmpty').hidden, false);
+  assert.equal(get('#residentCount').textContent, '0');
+  get('#clearResidentSearch').click();
+  assert.equal(input.value, '');
+  assert.equal(get('#residentEmpty').hidden, true);
+  assert.equal(visible().length, state.people.length);
+  search('Eli');
+  let stopped = 0;
+  const escape = { key:'Escape', preventDefault() {}, stopPropagation() { stopped++; } };
+  input.listeners.keydown(escape);
+  input.listeners.keydown(escape);
+  assert.equal(stopped, 1, 'second Escape should reach the drawer');
+  assert.equal(input.value, '');
+  search('Eli');
+  get('#restart').click();
+  get('#confirmNewTown').click();
+  assert.equal(input.value, '');
+  assert.equal(visible().length, state.people.length);
+});
+
+test("a crime victim's surviving spouse starts a cemetery visit immediately and stays through the hourly tick", () => {
+  get("#restart").click(); get("#confirmNewTown").click();
+  state.pauseForEvents = false;
+  state.running = true;
+  state.speed = 1;
+  const [dead,spouse] = state.people;
+  Object.assign(dead,{alive:false,deathDay:state.day,status:"Murdered during robbery",partnerId:spouse.id});
+  spouse.partnerId = null;
+  state.pendingCrimeDeaths = [dead.id];
+  stepTownTime(10);
+  assert.equal(state.pendingCrimeDeaths.length,0);
+  assert.equal(spouse.status,"Mourning");
+  assert.equal(spouse.locationId,"graveyard-1");
+  assert.equal(state.gatherings[0].phase,"travelling");
+  assert.ok(!state.moments.some(m => m.outcome === "memorial"));
+  state.hourProgress = 27990;
+  stepTownTime(20);
+  assert.equal(state.people.find(p=>p.id===spouse.id).status,"Mourning");
+  assert.equal(state.gatherings.length,1);
+  get("#stepHour").click();
+  assert.equal(state.gatherings[0].phase,"ceremony");
+  assert.equal(state.motion[spouse.id].locationId,"graveyard-1");
+  assert.equal(state.moments.filter(m=>m.outcome === "memorial").length,1);
+  get("#restart").click(); get("#confirmNewTown").click();
+  assert.equal(state.gatherings.length,0);
 });

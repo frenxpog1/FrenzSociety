@@ -1,12 +1,10 @@
-# How to Use Your Modular Simulator
+# Frenz Society · Banwa
 
-## ✅ What You Have Now
-
-Your simulator is now **fully modular** with clean separation of concerns!
+The town map shows the districts. Open **Scenes** to practice a patrol, visit the mill or watch a replay without changing your save. See the [play guide](README.md) for controls.
 
 ## 🚀 Quick Start
 
-[Play Moonrise](https://frenzsociety.vercel.app/) or double-click **Play Willow Creek.command** on macOS. This practice scene restarts on reload. Choose **Map → Open saved town** to [continue your regular Willow Creek game](https://frenzsociety.vercel.app/town.html).
+[Play Moonrise](https://frenzsociety.vercel.app/) or double-click **Play Willow Creek.command** on macOS. This practice scene restarts on reload. Choose **Open my town** to [continue your regular Willow Creek game](https://frenzsociety.vercel.app/town.html).
 
 ### Optional local development
 

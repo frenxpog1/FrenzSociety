@@ -1,3 +1,4 @@
+import { stationTime } from "./utils.js";
 import { rounded, oval, stroke, gradient, text, plant } from './paint.js';
 import { roomSize, deskSlots, cafe } from './spaces.js';
 
@@ -50,7 +51,7 @@ export function drawRoomDecor(ctx, b) {
   } else if (b.type === 'restaurant') {
     // A real menu at the back wall, utensils at tables, and marked queue positions.
     rounded(ctx, -26, top - 12.5, 52, 10.5, 1, '#405d57', '#b6a283', .7);
-    text(ctx, 'WILLOW CAFÉ  /  LUNCH $8', 0, top - 5.5, 3.4, '#f0ebd5', 550);
+    text(ctx, 'KAPEHAN  /  LUNCH $8', 0, top - 5.5, 3.4, '#f0ebd5', 550);
     for (const t of cafe.tables) {
       rounded(ctx, t.x + 7, t.y + 3, 4, 4, .4, '#efede3');
       stroke(ctx, [[t.x + 8, t.y + 3.5], [t.x + 8, t.y + 6.5]], '#7e918b', .45);
@@ -118,16 +119,16 @@ export function drawFrontage(ctx, b) {
     stroke(ctx, [[45, h / 2 + 12], [46, h / 2 + 15]], '#8c8975', 1);
   }
 }
-export function drawRoomActivity(ctx, b, people, time, hour) {
+export function drawRoomActivity(ctx, b, people, time, hour, hourProgress = 0) {
   if (!['office', 'school', 'restaurant', 'police'].includes(b.type)) return;
   const [w, h] = roomSize(b);
   // Clock time follows the actual town clock, including pause and time skips.
   const x = b.type === 'restaurant' ? 38 : 32, y = -h / 2 - 7;
   oval(ctx, x, y, 4.5, 4.5, '#728c86');
   oval(ctx, x, y, 3.8, 3.8, '#f5f3e6');
-  const angle = hour % 12 / 12 * Math.PI * 2 - Math.PI / 2;
-  stroke(ctx, [[x, y], [x + Math.cos(angle) * 2.2, y + Math.sin(angle) * 2.2]], '#5d7870', .7);
-  stroke(ctx, [[x, y], [x, y - 3]], '#8c9e91', .5);
+  const { shortHand, longHand } = stationTime({hour,hourProgress});
+  stroke(ctx, [[x, y], [x + Math.sin(shortHand)*2.2, y - Math.cos(shortHand)*2.2]], '#5d7870', .7);
+  stroke(ctx, [[x, y], [x + Math.sin(longHand)*3, y - Math.cos(longHand)*3]], '#8c9e91', .5);
   for (const { person, x: px, y: py, atStation, pose } of people) {
     if (!atStation) continue;
     if (pose === 'typing') {

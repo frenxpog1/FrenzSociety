@@ -17,7 +17,7 @@ export function streetSubject(state, previous) {
     const m = state.motion[p.id];
     if (!m || !p.alive || m.vehicle === "passenger" || p.status === "Sleeping") continue;
     const walking = !m.vehicle && !m.waitingBus && (m.moved || m.route?.length);
-    const action = walking ? 8 : state.activeChat?.personId === p.id ? 7 :
+    const action = p.fishing && !walking ? 10 : walking ? 8 : state.activeChat?.personId === p.id ? 7 :
       m.vehicle ? 3 : p.locationId === "town-square" ? 5 : 1;
     const distance = Math.min(1, Math.hypot(m.x - 46, m.y - 44) / 60);
     const rank = action + (previous === p.id ? 1.25 : 0) - distance;

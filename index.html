@@ -3,30 +3,83 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#162B29" />
-    <title>Willow Creek · Frenz Society</title>
+    <meta name="theme-color" content="#203648" />
+    <title>Frenz Society · Banwa</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="modern.css" />
+    <link rel="stylesheet" href="street.css" />
   </head>
   <body data-loading aria-busy="true">
-    <div class="boot-overlay">Willow Creek</div>
+    <svg aria-hidden="true" class="game-symbols">
+      <defs>
+        <g id="banwaMark" stroke-width="3.5">
+          <circle cx="32" cy="29" r="15" fill="#ffb344" stroke="none"/>
+          <path d="M32 4v5m-12-2 2 5M10 16l5 3m-9 9h5M44 7l-2 5m12 4-5 3m9 9h-5" stroke="#e7793d"/>
+          <path d="M7 39c12 1 13-9 25-4s13 5 25-1M8 48c12 0 13-8 24-4s14 5 24-1m-39 12q7-5 16-2t13 1" stroke="currentColor"/>
+        </g>
+        <g id="neighborsArt">
+          <path fill="#f7b849" d="M17 17q11-3 12 6v3H18z"/>
+          <circle cx="22" cy="11" r="4.3" fill="#ffe6bc"/>
+          <path fill="#81c3bc" d="M3 27v-3a9 7.5 0 0 1 18 0v3z"/>
+          <circle cx="12" cy="11" r="5.6" fill="#fff2d7"/>
+          <path d="M7 10q4 .4 7-3l3 3M7 27v-3m10 3v-3"/>
+        </g>
+        <g id="plazaArt">
+          <path d="M3 17h26v10H3z" fill="#fff2d7"/>
+          <path fill="#e78160" d="m2 17 4-7h20l4 7z"/>
+          <path d="M11 27V10l5-5 5 5v17" fill="#f6bd57"/>
+          <circle cx="16" cy="13" r="2.25" fill="#fff8ec"/>
+          <path d="M16 5V1.5L22 3l-6 1.5M7 21v2m18-2v2M14 27v-5a2 2 0 0 1 4 0v5M2 27h28"/>
+        </g>
+        <g id="hammerArt">
+          <path d="m14 12 5 4L8 29q-2 1-4-1t-1-4z" fill="#f5b54c"/>
+          <path fill="#86c6c1" d="m6 8 4-4q5-3 10 1l6 6-1 1 4 3-5 6-4-4-2 1-5-6 2-3Q12 7 6 8z"/>
+          <path d="m21 15 3-3M7 24l2-2"/>
+        </g>
+        <g id="notebookArt">
+          <path d="M7 4h18q2 0 2 2v22H7q-3 0-3-3V7q0-3 3-3z" fill="#83c2bf"/>
+          <path d="M4 25q0-3 3-3h20v6H7q-3 0-3-3z" fill="#fff5df"/>
+          <path d="M9 4v18m4-12h9m-9 4h6"/>
+          <path d="M18 23h5v7l-2.5-2-2.5 2z" fill="#e78260"/>
+        </g>
+      </defs>
+    </svg>
+    <div class="boot-overlay" role="status">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#banwaMark"/></svg>
+      Banwa
+    </div>
+    <div id="filmTools" hidden aria-label="Replay controls">
+      <div class="film-row">
+        <a href="?" title="Return to town">Banwa</a>
+        <button id="filmPrev" aria-label="Previous scene">‹</button>
+        <select id="filmShot" aria-label="Choose a scene"></select>
+        <button id="filmNext" aria-label="Next scene">›</button>
+        <button id="filmHide" title="Tap the scene to show controls again">Hide</button>
+      </div>
+      <div class="film-row">
+        <button id="filmRun">Pause</button>
+        <button id="filmReset" title="Replay from start (R)">Replay</button>
+        <input type="range" value="0" min="0" max="10" step=".005" aria-label="Scene time" id="filmTime"/>
+        <select id="filmRate" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select>
+        <label><input type="checkbox" id="filmAuto"/>Play all</label>
+      </div>
+    </div>
+    <div id="filmLine" hidden></div>
+    <div id="filmStatus" role="alert" hidden></div>
+    <a href="?view=2d" id="filmHome" hidden>Open town map</a>
     <main class="game-shell">
-      <section id="townMap" aria-label="Willow Creek"></section>
+      <section id="townMap" aria-label="Banwa"></section>
       <header class="station sign" aria-label="Time controls">
-        <h1>
-          <svg class="crest" viewBox="0 0 56 46" aria-hidden="true">
-            <path d="M2 38q11-4 22 0t22 0l7-2M10 43q7-2 14 0t14 0"/>
-            <path fill="currentColor" stroke="none" d="M15 36q8-3 9-17L16 9l10 8 7-12-4 13 12-7-11 11q-1 10 7 14l-9-1-4-2-3 3z"/>
-            <path d="M4 27Q4 6 23 6Q36-3 48 12q5 4 4 13M8 31Q7 15 18 10m-6 18q1-12 7-14m-2 8q0-5 6-10m2-5q12-7 19 6l1 12m-13-7q7 0 7 12m-4-7q0 5 2 8m10-17q0 10 2 15m-31-9-1 10"/>
-          </svg>
-          Willow Creek
-        </h1>
-        <div class="clock">
-          <span id="dayLabel">Day 1</span>
-          <div><svg id="sunIcon" viewBox="0 0 24 24" aria-label="Day"><circle cx="12" cy="12" r="4.2"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
-          <svg id="moonIcon" viewBox="0 0 24 24" aria-label="Night" style="display:none"><path d="M20.6 14.5a9.3 9.3 0 1 1-11-11.6 9.6 9.6 0 0 0 11 11.6Z"/></svg>
-          <strong id="timeLabel">09:00</strong></div>
+        <canvas id="stationClock" width="256" height="256" aria-hidden="true"></canvas>
+        <div class="timepiece">
+          <h1>Banwa</h1>
+          <div class="clock">
+            <span id="dayLabel">Day 1</span>
+            <svg id="sunIcon" viewBox="0 0 24 24" aria-label="Day"><circle cx="12" cy="12" r="4.2"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+            <svg id="moonIcon" viewBox="0 0 24 24" aria-label="Night" style="display:none"><path d="M20.6 14.5a9.3 9.3 0 1 1-11-11.6 9.6 9.6 0 0 0 11 11.6Z"/></svg>
+            <strong id="timeLabel">09:00</strong>
+          </div>
         </div>
         <button id="toggleRun" title="Pause (Space)">Pause</button>
         <span id="runStatus" role="status" class="sr-only"></span>
@@ -40,54 +93,113 @@
       </header>
       <div class="utilities sign">
         <details class="map-options">
-          <summary aria-label="Map" title="Map">
-            <svg viewBox="0 0 24 24"><path d="M2 5.5 8.5 3l7 2.5L22 3v15.5L15.5 21l-7-2.5L2 21zm6.5-2v15m7-13v15"/><path d="m11 13 2-3"/></svg><span>Map</span>
+          <summary aria-label="Map" title="Town map (M)" aria-keyshortcuts="M">
+            <canvas id="compass" width="256" height="256" aria-hidden="true"></canvas>
+            <span>
+              <strong id="mapLocation">Banwa</strong>
+              <span class="map-link">Map <svg class="chevron" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg></span>
+            </span>
           </summary>
           <div class="map-options-panel sign">
-            <div class="camera-tools">
-              <button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLevel">100%</span>
-              <button id="zoomIn" aria-label="Zoom in">+</button>
-              <button id="resetCamera" title="Reset camera (Home)">Reset</button>
+            <div class="map-sheet">
+              <div class="atlas-heading">
+                <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#banwaMark"/></svg>
+                <h2>Banwa</h2>
+                <button id="closeMap" aria-label="Close map" title="Close map (Esc)">×</button>
+              </div>
+              <button id="miniMap" title="Click to move around town" aria-label="Jump to a location, or press Enter to center"><canvas width="736" height="512"></canvas></button>
+              <div class="camera-tools">
+                <button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLevel">100%</span>
+                <button id="zoomIn" aria-label="Zoom in">+</button>
+                <button id="resetCamera" title="Reset camera (Home)">Reset</button>
+              </div>
+              <div class="view-switches">
+                <button id="toggleLabels" aria-pressed="false">Labels</button>
+                <button id="toggleInteriors" aria-pressed="false">Interiors</button>
+              </div>
+              <div class="view-switches"><button id="switchView" hidden>Use 2D map</button><button id="cinematic" title="Hide controls (C)">Cinematic</button></div>
             </div>
-            <div class="view-switches"><button id="toggleLabels" aria-pressed="false">Labels</button><button id="toggleInteriors" aria-pressed="false">Interiors</button></div>
-            <details class="mini" open>
-              <summary>Minimap</summary>
-              <button id="miniMap" title="Click to move around town" aria-label="Jump to town location, or press Enter to center"><canvas width="460" height="320"></canvas></button>
-            </details>
-            <div class="view-switches"><button id="switchView" hidden>Use 2D map</button><button id="cinematic" title="Hide controls (C)">Cinematic</button></div>
-            <h3>Quick visit</h3>
-            <div class="scene-shortcuts">
-              <button data-visit="office-1">Office</button><button data-visit="restaurant">Café</button><button data-visit="house-1">Home</button>
-              <button data-visit="casino-1">Casino</button><button id="findBus">Bus</button><button data-visit="town-square">Square</button>
+            <div class="map-index">
+              <h3>Districts</h3>
+              <div class="scene-shortcuts districts" aria-label="Explore Banwa">
+                <button id="showTown">Full map</button><button id="showQuay">Quayside</button><button id="showGarden">Gardens</button>
+                <button id="showMill">Mill</button><button id="showHomes">Homes</button><button id="showMarket">Market</button><button id="showCourt" hidden>Basketball court</button>
+                <button id="showFootball" hidden>Football pitch</button><button id="showBarangay" hidden>Barangay plaza</button>
+              </div>
+              <h3>Quick visit</h3>
+              <div class="scene-shortcuts">
+                <button data-visit="moonrise" id="visitMoonrise">Moonrise</button>
+                <button id="visitPark">Park St.</button>
+                <button id="replayStreet" hidden>Replay last trip</button>
+                <button data-visit="office-1">Office</button><button data-visit="restaurant">Café</button><button data-visit="house-1">Home</button>
+                <button data-visit="casino-1">Casino</button><button id="findBus" title="Follow the Route 01 jeepney">Jeepney</button><button data-visit="town-square">Square</button>
+              </div>
+              <a id="partyScene" href="?demo=1&amp;scene=party" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10ZM17 3v6m-3-3h6"/></svg>
+                <span>Dance night<small>Open practice scene</small></span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M7 5h12v12M8 5H5v14h14v-3"/></svg>
+              </a>
+              <a id="practiceScene" href="?demo=1" target="_blank" rel="noopener" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18V6c0-4 14-4 14 0v12H5zm0-5h14M5 7h14M7 18v3m10-3v3M8 15.5h1m6 0h1"/></svg>
+                <span>Last trip<small>Open practice scene</small></span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M7 5h12v12"/></svg>
+              </a>
+              <p>Tap the map to move. Select a building in town to see inside.</p>
             </div>
-            <p>Drag to pan. Scroll or pinch to zoom. Tap a building to see inside. Press Home to reset the camera.</p>
           </div>
         </details>
         <button id="settingsBtn" data-panel="settings" title="Settings" aria-label="Settings">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.4"/><path d="m9.7 2-.5 2.6-2.1 1.2-2.5-.9L2.2 9l2 1.7v2.6l-2 1.7 2.4 4.1 2.5-.9 2.1 1.2.5 2.6h4.6l.5-2.6 2.1-1.2 2.5.9 2.4-4.1-2-1.7v-2.6l2-1.7-2.4-4.1-2.5.9-2.1-1.2-.5-2.6z"/></svg>
         </button>
       </div>
-      <button id="returnView" class="sign" hidden><svg viewBox="0 0 24 24"><path d="M4 10h10a6 6 0 0 1 0 12h-3M10 4l-6 6 6 6"/></svg>Previous view</button>
+      <button id="returnView" title="Return to previous view" class="sign" hidden><svg viewBox="0 0 24 24"><path d="M4 10h10a6 6 0 0 1 0 12h-3M10 4l-6 6 6 6"/></svg><span id="returnLabel">Back</span></button>
       <nav class="rail sign" aria-label="Town tools">
         <button data-panel="residents">
-          <svg viewBox="0 0 28 26"><circle cx="10" cy="8" r="4.2"/><path d="M2 23v-2a8 7 0 0 1 16 0v2zM18 4a4 4 0 0 1 0 8m2 2a7 7 0 0 1 6 7v2h-4"/></svg>
+          <svg class="tool-art" aria-hidden="true" viewBox="0 0 32 32"><use href="#neighborsArt"/></svg>
           Residents
         </button>
         <button data-panel="town">
-          <svg viewBox="0 0 28 26"><path d="M1 23h26M3 23V12l6-5 6 5v11M1 13l8-7 8 7M7 23v-6h4v6M15 9V5h9v18M14 5l5.5-3L25 5M19 10h1m-1 4h1m-1 4h1"/></svg>
+          <svg class="tool-art" aria-hidden="true" viewBox="0 0 32 32"><use href="#plazaArt"/></svg>
           Town
         </button>
         <button data-panel="build">
-          <svg viewBox="0 0 28 26"><path d="M15 11 6 23c-2 2-5-1-3-3l10-11m-3-3 2-3 7 1 4 4-1 2 4 3-4 4-3-4-2 1-4-5Z"/></svg>
+          <svg class="tool-art" aria-hidden="true" viewBox="0 0 32 32"><use href="#hammerArt"/></svg>
           Build
         </button>
         <button data-panel="journal">
-          <svg viewBox="0 0 28 26"><path d="M5 20V5a2 2 0 0 1 2-2h16v17H7a2 2 0 0 0 0 4h16M9 3v17m4-12h6m-6 4h4m3 8v4"/></svg>
+          <svg class="tool-art" aria-hidden="true" viewBox="0 0 32 32"><use href="#notebookArt"/></svg>
           Journal<span id="unreadCount" hidden></span>
+        </button>
+        <button data-panel="scenes" aria-label="Scenes">
+          <svg class="tool-art" aria-hidden="true" viewBox="0 0 32 32">
+            <path d="M4 9h24v18H4z" fill="#ffebc5"/>
+            <path d="m4 14 7-7h5l-7 7h5l7-7h5l-7 7h5l4-4v4H4z" fill="#72bab1"/>
+            <path d="M4 8V5h24v9H4zM13 17l8 4-8 4z" fill="#e98461"/>
+            <path d="m8 6 5 7m3-7 5 7m2-7 4 6"/>
+          </svg>
+          Scenes
         </button>
       </nav>
       <div id="incidentMarkers"></div>
       <aside id="incidentAlert" class="sign" hidden></aside>
+        <button id="streetTicket" hidden>
+          <svg class="ticket-art" viewBox="0 0 72 68" aria-hidden="true">
+            <path d="M8 51a31 31 0 1 1 56 0M12 50a27 27 0 1 1 48 0" opacity=".58"/>
+            <path d="M6 54h60M11 58h50M19 62h34M29 66h14" opacity=".8"/>
+            <path d="m14 46 4-9h-3l4-9h-2l4-10 4 10h-2l4 9h-3l4 9zm6 0v7m28-11 4-7h-2l4-10 4 10h-2l5 10h-8" fill="var(--paper)"/>
+            <path d="M23 48V24q0-7 13-7t13 7v24zm-2-19h-2v5h2m30-5h2v5h-2" fill="var(--paper)"/>
+            <path d="M27 48v3h4v-3m10 0v3h4v-3M31 21h10M26 25h20v12H26zm10 0v12M23 40h26m-16 4h6"/>
+            <path d="m28 34 5-6m6 6 5-6" opacity=".5"/>
+            <g fill="currentColor" stroke="none"><circle cx="28" cy="44" r="1.8"/><circle cx="44" cy="44" r="1.8"/><path d="m42 9 1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/></g>
+          </svg>
+          <span class="ticket-story">
+            <small id="streetPair"></small>
+            <strong id="streetStoryTitle">Last trip</strong>
+          </span>
+          <span class="ticket-stub"><span id="ticketAction">Listen in</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+          </span>
+        </button>
       <button type="button" id="watchStreet" hidden>
         <canvas aria-hidden="true" id="streetFace"></canvas>
         <span><strong id="streetName"></strong><small id="streetAction"></small></span>
@@ -97,11 +209,15 @@
         <div class="tracking">
           <canvas id="followFace" aria-hidden="true"></canvas>
           <div><strong id="followName"></strong></div>
+          <button id="closer" title="Toggle close-up" aria-label="Close-up" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4"/><circle cx="12" cy="10" r="3"/><path d="M7 17q5-6 10 0"/></svg>
+          </button>
           <button id="inspectFollowed">Profile</button>
           <button id="stopFollowing" aria-label="Stop following" title="Stop following">×</button>
         </div>
         <p id="followAction"></p>
         <button type="button" id="walkPace" aria-pressed="false" title="Temporarily slow the town while following">Walking pace · 0.3×</button>
+        <button type="button" id="changeMove" hidden>Change move</button>
         <p id="followFeeling" hidden></p>
         <div id="busRiders" hidden></div>
         <small id="followNeeds" class="sr-only"></small>
@@ -120,6 +236,12 @@
             <button id="dismissStory" type="button" title="Dismiss" aria-label="Dismiss update">×</button>
           </aside>
           <div id="townNotice" class="sign town-notice" role="status" hidden></div>
+          <div id="clubPlayer" class="sign" hidden>
+            <input id="clubFile" type="file" accept="audio/*" aria-label="Choose a local music file" hidden />
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/></svg>
+            <button id="clubPlay" title="Choose an audio file on this device">Play my music</button>
+            <button id="clubClear" title="Remove track" aria-label="Remove track" hidden>×</button>
+          </div>
           <div id="placeFocus" class="sign place-focus" hidden></div>
           <section id="constructionBar" class="construction-bar sign" aria-label="Building placement" hidden>
             <div class="construction-copy">
@@ -137,10 +259,81 @@
       <aside id="drawer" class="drawer sign" hidden aria-labelledby="drawerTitle">
         <div class="drawer-heading">
           <button id="backResidents" aria-label="All residents" hidden>‹</button>
+          <svg class="drawer-mark" aria-hidden="true" viewBox="0 0 64 64"><use href="#banwaMark"/></svg>
           <h2 id="drawerTitle">Residents</h2>
           <button id="closeDrawer" aria-label="Close panel">×</button>
         </div>
+        <section data-content="scenes" hidden>
+          <a class="reel-link" href="?demo=1&amp;scene=dunk" target="_blank" rel="noopener">
+            <svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="1.5" fill="none"/><path fill="currentColor" d="M13 9v14l10-7z"/></svg>
+            <span><strong>Watch Banwa</strong><small>8 scenes · Sports and town life</small></span>
+          </a>
+          <a class="reel-link" id="footballReplay" href="?demo=1&amp;scene=football" target="_blank" rel="noopener">
+            <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+              <circle cx="16" cy="16" r="14"/><path d="m16 10 6 4-2.3 7h-7.4L10 14z" fill="currentColor"/>
+              <path d="M16 10V5l-5-2m5 2 5-2m1 11 5-2 2 3m-2-3-1-5m-6.3 14 3.3 4 4-1m-4 1-2 4m-9-8-3 4-4-1m4 1 2 4m-1-15-5-2-2 3m2-3 1-5"/>
+            </svg>
+            <span><strong>Anka beats three</strong><small>Football replay · 12 seconds</small></span>
+          </a>
+          <a class="reel-link" id="ihawReplay" href="?demo=1&amp;scene=ihaw" target="_blank" rel="noopener">
+            <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 15h24c0 6-5 10-12 10S4 21 4 15ZM9 29l3-5m11 5-3-5M6 19h20"/>
+              <path d="M10 11c3-3-3-4 0-7m6 7c3-3-3-5 0-9m6 9c3-3-3-4 0-7"/>
+            </svg>
+            <span><strong>Ihaw-ihaw</strong><small>Inasal and isaw · 5.5 seconds</small></span>
+          </a>
+          <p class="scene-intro">Tap the picture to hide replay controls. Practice scenes leave your saved town untouched.</p>
+          <div class="scene-list">
+            <a href="?demo=1&amp;scene=call" target="_blank" rel="noopener" data-cast="6">
+              <canvas aria-hidden="true"></canvas><span><strong>A call for help</strong><small>A witness sees a hold-up near the school.</small></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg>
+            </a>
+            <a href="?demo=1&amp;scene=transport" target="_blank" rel="noopener" data-cast="1">
+              <canvas aria-hidden="true"></canvas><span><strong>Ride to jail</strong><small>Officer Ari puts Hana in the back of the patrol car.</small></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg>
+            </a>
+            <a href="?demo=1&amp;scene=patrol" target="_blank" rel="noopener" data-cast="3">
+              <canvas aria-hidden="true"></canvas><span><strong>Night patrol</strong><small>Walk the beat with Cleo after dark.</small></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg>
+            </a>
+            <a href="?demo=1&amp;scene=wedding" target="_blank" rel="noopener" data-cast="5">
+              <canvas aria-hidden="true"></canvas><span><strong>At the altar</strong><small>Eli and Faye exchange vows with friends.</small></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg>
+            </a>
+            <a href="?demo=1&amp;scene=memorial" target="_blank" rel="noopener" data-cast="10">
+              <canvas aria-hidden="true"></canvas><span><strong>Flowers for Ola</strong><small>A family returns to the cemetery.</small></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg>
+            </a>
+            <a href="?demo=1&amp;scene=fishing" target="_blank" rel="noopener" data-cast="6">
+              <canvas aria-hidden="true"></canvas><span><strong>One more cast</strong><small>Fish with Faye at the mill pond.</small></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg>
+            </a>
+            <a href="?demo=1&amp;scene=kitchen" target="_blank" rel="noopener" data-cast="8">
+              <canvas aria-hidden="true"></canvas><span><strong>Lunch rush</strong><small>Hana has two orders on the counter.</small></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg>
+            </a>
+            <a href="?demo=1&amp;scene=home" target="_blank" rel="noopener" data-cast="1">
+              <canvas aria-hidden="true"></canvas><span><strong>Back home</strong><small>Step inside Ari and Bea’s house.</small></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg>
+            </a>
+            <a href="?demo=1&amp;scene=party" target="_blank" rel="noopener" data-cast="11">
+              <canvas aria-hidden="true"></canvas><span><strong>Dance night</strong><small>Meet the crowd on the Moonrise terrace.</small></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg>
+            </a>
+            <a href="?demo=1" target="_blank" rel="noopener" data-cast="5">
+              <canvas aria-hidden="true"></canvas><span><strong>Last trip</strong><small>Two neighbors linger after the last jeepney.</small></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg>
+            </a>
+          </div>
+        </section>
         <section data-content="residents" hidden>
+          <div class="resident-lookup">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.6"/><path d="m15 15 6 6"/></svg>
+            <input type="search" id="residentSearch" aria-label="Search residents by name or job" placeholder="Search by name or job" autocomplete="off" spellcheck="false" />
+            <span id="residentCount" role="status"></span>
+            <button id="clearResidentSearch" aria-label="Clear search" hidden>×</button>
+          </div>
+          <p id="residentEmpty" hidden>No matches. Try another name or job.</p>
           <button id="routeCard" hidden></button>
           <div id="peopleList"></div>
         </section>
@@ -257,7 +450,7 @@
             <div class="save-tools">
               <h3>Your town</h3>
               <span id="saveStatus" class="save-status" role="status">Autosave ready</span>
-              <p>Saves stay in this browser. Download a copy to keep a backup or move to another device.</p>
+              <p>Banwa saves separately in this browser. Your previous Willow Creek save stays intact. Download a copy to move to another device.</p>
               <div>
                 <button id="saveNow">Save now</button><button id="downloadSave">Download save</button
                 ><button id="loadSave">Load save</button><button id="restoreBackup">Restore backup</button>
@@ -347,6 +540,64 @@
       </section>
     </div>
 
+    <dialog id="streetScene" aria-labelledby="streetTitle" aria-describedby="streetStoryTitle">
+      <div class="street-top">
+        <div class="street-place">
+          <svg class="street-crest" aria-hidden="true" viewBox="0 0 64 64">
+            <use href="#banwaMark"/>
+          </svg>
+          <div>
+            <div class="street-kicker">
+              <span id="streetTown">Banwa</span>
+              <time id="streetTime" datetime="18:42">18:42</time>
+            </div>
+            <h2 id="streetTitle">Park Street</h2>
+          </div>
+        </div>
+        <div class="street-tools">
+          <button id="cafeDoor" aria-label="Enter café" title="Enter café">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zM17 10h2a3 3 0 0 1 0 6h-3M2 21h18M7 6c-2-2 2-2 0-4m4 4c-2-2 2-2 0-4m4 4c-2-2 2-2 0-4"/></svg>
+          </button>
+          <button id="streetExit" title="Back to game (Esc)" aria-label="Back to game">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M11 5l-7 7 7 7"/></svg>
+            <span>Back</span>
+          </button>
+          <button id="streetCinema" title="Hide controls (C)" aria-label="Hide controls (C)" aria-keyshortcuts="C">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><path d="M7 10h10v4H7z" fill="currentColor" stroke="none"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="street-bottom">
+        <div id="streetDialogue" hidden>
+          <div class="street-read">
+            <button id="streetPrev" title="Previous line (←)" aria-label="Previous line" aria-keyshortcuts="ArrowLeft">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+            </button>
+            <button id="streetNext" title="Next line (→)" aria-keyshortcuts="ArrowRight">
+              <canvas id="streetPortrait" aria-hidden="true"></canvas>
+              <span class="street-text" aria-live="polite" aria-atomic="true">
+                <small id="streetSpeaker"></small>
+                <span id="streetLine"></span>
+              </span>
+              <svg class="street-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
+          </div>
+          <div class="street-controls">
+            <span id="streetProgress" role="img"></span>
+            <button id="streetAuto" aria-label="Auto-advance dialogue" aria-pressed="false">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path class="auto-start" d="M4 2v12l10-6z"/><path class="auto-stop" d="M3 2h3v12H3zm7 0h3v12h-3z"/></svg>
+              <span id="streetAutoText">Auto</span>
+            </button>
+          </div>
+        </div>
+        <div id="streetEnd" hidden>
+          <button id="walkLeft"><canvas id="walkLeftFace" aria-hidden="true"></canvas><span id="walkLeftName"></span></button>
+          <button id="walkRight"><canvas id="walkRightFace" aria-hidden="true"></canvas><span id="walkRightName"></span></button>
+          <button id="streetAgain" aria-label="Replay conversation" title="Replay conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.4 8.4 0 1 1 2 8M4 4v6h6"/></svg></button>
+        </div>
+      </div>
+      <button id="streetRestore" aria-label="Show controls" hidden></button>
+    </dialog>
     <script type="module" src="src/app.js"></script>
   </body>
 </html>

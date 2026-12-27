@@ -13,7 +13,8 @@ export function animatePeople(state, els, frameAt = performance.now(), onCrimeEv
     ? Math.max(0, Math.min(frameAt - state.lastFrameAt, 100))
     : 16;
   state.lastFrameAt = frameAt;
-  if (state.running && document.visibilityState !== 'hidden') {
+  if (state.streetFrame) state.streetFrame(frameAt);
+  else if (state.running && document.visibilityState !== 'hidden') {
     const seconds = (elapsed / 1000) * activityRate(state);
     state.activitySeconds = (state.activitySeconds || 0) + seconds;
     const arrived = advanceMovement(
@@ -21,8 +22,8 @@ export function animatePeople(state, els, frameAt = performance.now(), onCrimeEv
       personTargets(state, buildings),
       elapsed,
     );
-    advanceActivities(state, seconds, arrived);
     const before = state.moments?.[0];
+    advanceActivities(state, seconds, arrived);
     advanceCasinoVisits(state, arrived, onCrimeEvent);
     if (before !== state.moments?.[0]) refresh();
     advanceDialogue(state);
@@ -33,7 +34,7 @@ export function animatePeople(state, els, frameAt = performance.now(), onCrimeEv
     for (const event of advanceCrimes(state, seconds, buildings)) onCrimeEvent(event);
     stepTownTime(elapsed);
   }
-  drawWorld(frameAt);
+  if (!state.streetFrame) drawWorld(frameAt);
   state.animationFrame = window.requestAnimationFrame((time) =>
     animatePeople(state, els, time, onCrimeEvent, stepTownTime, refresh),
   );

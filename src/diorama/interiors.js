@@ -1,7 +1,11 @@
 // Cutaway rooms use the simulation's X/Z floor plan. All furnishings are local
 // to the lot, including seat centers used by the resident animation.
 import { cafe, deskSlots, roomSize } from "../spaces.js";
+import { houseNumber, roomDetails } from "./households.js";
 import { homeStyle } from "../home-design.js";
+import { dressChurch } from "./chapel.js";
+import { dressCafe, dressCasino } from "./venues.js";
+import { bed, belongings, chair, plant, sofa } from "./furnishings.js";
 import { gameConfig } from "../constants.js";
 
 const ivory = "#fff1d7",
@@ -108,52 +112,10 @@ function shell(k, b, accent) {
     for (const z of [back * 0.53, -back * 0.53]) windowBay(k, -right, z, true);
 }
 
-function plant(k, x, z, y = 1.5, size = 1) {
-  k.shade(x, z, 8 * size, 7 * size, 0.35, y + 0.12);
-  k.cylinder(x, y + 3 * size, z, 4.6 * size, 3.2 * size, 6 * size, "#bd6443", 8);
-  k.cylinder(x, y + 6 * size, z, 5 * size, 5 * size, 1.3 * size, "#ea9a6d", 8);
-  for (let i = 0; i < 5; i++) {
-    const angle = i * Math.PI * 0.4;
-    k.ball(
-      x + Math.cos(angle) * 3 * size,
-      y + (9 + (i % 3)) * size,
-      z + Math.sin(angle) * 3 * size,
-      2.8 * size,
-      (4 + (i % 3)) * size,
-      2.6 * size,
-      ["#3f8261", "#7b9d51", "#639355"][i % 3],
-    );
-  }
-  k.ball(x, y + 13 * size, z, 3 * size, 6 * size, 3 * size, "#9bb952");
-}
-
-function chair(k, x, z, color, facing = "north") {
-  const dx = facing === "east" ? -1 : facing === "west" ? 1 : 0;
-  const dz = facing === "north" ? 1 : 0;
-  k.shade(x, z, 10, 9, 0.33, 1.63);
-  k.cylinder(x, 1.95, z, 2.8, 4.5, 0.9, iron, 8);
-  k.cylinder(x, 3.5, z, 1, 1, 3, iron, 8);
-  k.box(x, 4.9, z, 10, 1.2, 10, color);
-  k.box(x + dx * 5, 8.2, z + dz * 5, dx ? 1.5 : 10, 7, dz ? 1.5 : 10, color);
-  k.box(x + dx * 5, 11.7, z + dz * 5, dx ? 1.6 : 10, 0.7, dz ? 1.6 : 10, walnut);
-}
-
 function cup(k, x, y, z, color = ivory) {
   k.cylinder(x, y + 1.35, z, 1.6, 1.25, 2.7, color, 10);
   k.cylinder(x, y + 2.72, z, 1.2, 1.2, 0.1, "#623a2d", 10);
   k.box(x + 1.65, y + 1.6, z, 1, 1.25, 0.7, color);
-}
-
-function bed(k, x, z, blanket, frame = walnut) {
-  k.shade(x, z, 20, 28, 0.32, 1.61);
-  k.box(x, 3, z, 21, 3, 34, frame);
-  k.box(x, 6, z - 17, 22, 9, 2, frame);
-  k.box(x, 4.7, z, 20, 1.8, 33, white);
-  k.box(x, 5.8, z + 4, 20.5, 0.65, 25, blanket);
-  k.box(x, 6.3, z - 7, 20.5, 0.5, 3, linen);
-  k.box(x, 6.3, z + 13, 20.5, 0.5, 1, linen);
-  k.ball(x, 6.2, z - 12, 8, 1.5, 3.5, ivory);
-  for (const side of [-1, 1]) k.box(x + side * 10, 5, z + 4, 1, 2, 25, blanket);
 }
 
 function sink(k, x, y, z) {
@@ -197,16 +159,15 @@ function diningTable(k, x, z, radius) {
 
 function home(k, b) {
   const style = homeStyle(b);
-  const number = Number(b.id?.replace(/\D/g, "")) || 0;
+  const number = houseNumber(b);
   const throwColor = ["#d9a454", "#a65a47", "#658597", "#b5b26e"][number % 4];
-  for (const x of [-35, -9]) {
-    bed(k, x, -20, x === -35 ? style.fabric : throwColor);
-    k.box(x, 20, -43, 16, 12, 1.3, walnut);
-    k.box(x, 20, -42.2, 14, 10, 0.6, ivory);
-    k.box(x, 20, -41.8, 12, 8, 0.4, x === -35 ? throwColor : style.wall);
-    k.cylinder(x + 2, 21, -41.4, 2, 2, 0.5, "#ffde89", 12, 0, Math.PI / 2);
-    k.box(x - 1, 17.5, -41.3, 8, 2.1, 0.4, "#425c54");
-  }
+  bed(k, -35, -20, style.fabric);
+  bed(k, -9, -20, throwColor);
+  k.box(-35, 20, -43, 16, 12, 1.3, walnut);
+  k.box(-35, 20, -42.2, 14, 10, 0.6, ivory);
+  k.box(-35, 20, -41.8, 12, 8, 0.4, throwColor);
+  k.cylinder(-33, 21, -41.4, 2, 2, 0.5, "#ffde89", 12, 0, Math.PI / 2);
+  k.box(-36, 17.5, -41.3, 8, 2.1, 0.4, "#425c54");
   k.box(-52, 5, -30, 10, 7, 11, oak);
   k.cylinder(-52, 11, -30, 0.65, 0.65, 5, brass);
   k.cylinder(-52, 15, -30, 2.6, 4, 5, "#ffd28b");
@@ -229,14 +190,7 @@ function home(k, b) {
   k.box(-27, 1.86, 23, 50, 0.2, 32, "#f3cca1");
   k.box(-27, 2, 23, 46, 0.2, 28, style.wall);
   for (let i = -2; i <= 2; i++) k.box(-27 + i * 8, 2.15, 33, 4, 0.15, 4, ivory, Math.PI / 4);
-  k.shade(-24, 20, 31, 16, 0.25, 2.22);
-  k.box(-24, 4, 20, 43, 3, 15, style.sofa);
-  k.box(-24, 8, 13, 43, 9, 4, style.wall);
-  for (const side of [-1, 1]) {
-    k.box(-24 + side * 9, 5.6, 21, 17.6, 1, 12, style.sofa);
-    k.box(-24 + side * 20, 6.8, 21, 3.5, 6, 15, style.wall);
-    k.box(-24 + side * 14, 9, 17, 7, 6, 2.8, side === 1 ? ivory : throwColor, 0, -0.2, side * 0.2);
-  }
+  sofa(k, -24, 20, style.sofa, style.wall, throwColor);
   k.box(-25, 4, 34, 16, 4, 6, walnut);
   k.box(-25, 6.4, 34, 20, 1, 8, ash);
   k.box(-29, 7.3, 34, 6, 0.8, 4.6, brick, 0.2);
@@ -247,7 +201,8 @@ function home(k, b) {
   for (let i = -1; i <= 1; i++) k.ball(35 + i * 1.8, 10.5, 21 + (i % 2), 1.35, 1.4, 1.35, colors[i + 1]);
   chair(k, 25, 23, style.wall, "east");
   chair(k, 45, 23, style.wall, "west");
-  plant(k, 52, 3);
+  roomDetails(k, b);
+  belongings(k, style, throwColor, number);
   plant(k, -51, 4, 1.5, 0.78);
 }
 
@@ -263,15 +218,15 @@ export function buildInterior(k, b) {
     case "school":
       return workroom(k, b, accent);
     case "restaurant":
-      return restaurant(k);
+      return dressCafe(k, { windowBay, sink, hob });
     case "church":
-      return church(k);
+      return dressChurch(k);
     case "hospital":
       return hospital(k);
     case "jail":
       return jail(k);
     case "casino":
-      return casino(k);
+      return dressCasino(k);
   }
 }
 
@@ -419,136 +374,6 @@ function workroom(k, b, accent) {
   plant(k, -w / 2 + 11, d / 2 - 11);
 }
 
-function restaurant(k) {
-  const board = "#21483e";
-  k.box(0, 21, -73, 75, 14, 2, walnut);
-  k.sign(0, 21, -71.9, 72, 11, "WILLOW CAFÉ   •   LUNCH $" + gameConfig.mealCost, board, ivory);
-  for (const x of [-59, 57]) windowBay(k, x, -74);
-
-  // Back counter, fresh ingredients and an oven under the burners.
-  k.box(-92, 16, -71, 31, 1.6, 6, walnut);
-  for (let i = 0; i < 5; i++) {
-    const x = -104 + i * 6;
-    k.cylinder(x, 20, -71, 2.2, 2.2, 6.4, colors[i]);
-    k.cylinder(x, 23.4, -71, 2.35, 2.35, 0.8, brass);
-    k.box(x, 20, -68.8, 3, 2, 0.4, linen);
-  }
-  kitchen(k, -24, -48, 12, 26, steel);
-  const stove = cafe.stove.x;
-  hob(k, stove, 11, -47, 34, 23, 2);
-  k.box(stove, 6, -34, 30, 8, 1, steel);
-  k.box(stove, 5, -33.4, 25, 4.6, 0.7, iron);
-  for (let i = -1; i <= 1; i++) k.box(stove + i * 8, 8.7, -33, 3, 1.2, 1, iron);
-  k.cylinder(stove + 8, 14, -41, 5.3, 5.1, 4, brick);
-  k.cylinder(stove + 8, 16.3, -41, 4.5, 5.6, 1.3, linen);
-  k.ball(stove + 8, 17, -41, 1.5, 1, 1.5, iron);
-  k.box(cafe.kitchen.x, 11.6, -42, 25, 1.3, 12, oak);
-  for (let i = 0; i < 5; i++)
-    k.ball(-41 + (i % 3) * 4, 14, -44 + Math.floor(i / 3) * 4, 2, 2, 2, i % 2 ? brick : "#91ab4a");
-  k.box(-26, 12.8, -43, 2, 0.5, 7, steel, -0.2);
-  k.box(-25, 13, -38, 1.5, 0.9, 4, iron, -0.2);
-  sink(k, 10, 11, -46);
-  for (let i = 0; i < 3; i++) k.cylinder(40 + i * 7, 14, -49, 3, 3, 6, [white, teal, brass][i]);
-  k.box(89, 15, -55, 32, 27, 24, "#c1d0ca");
-  for (const side of [-1, 1]) {
-    k.box(89 + side * 8, 15, -42, 15.3, 26, 2, white);
-    k.box(89 + side * 3, 16, -40, 1.4, 9, 2, iron);
-  }
-
-  k.box(-15, 6, -9, 178, 9, 14, board);
-  k.box(-15, 10.4, -9, 180, 1.2, 16, ash);
-  k.box(-15, 3, -1.8, 178, 1, 1, brass);
-  for (let i = -100; i <= 70; i += 10) k.box(i, 6, -1.7, 1.2, 7, 0.9, teal);
-  // Two-group espresso machine, pastry board and payment terminal.
-  k.box(-83, 16, -11, 23, 10, 7, steel);
-  k.box(-83, 20, -8, 24, 4, 9, brick);
-  k.box(-83, 11.3, -6, 24, 0.6, 8, iron);
-  for (const x of [-88, -78]) {
-    k.cylinder(x, 17.2, -5, 1.5, 1.2, 2, brass);
-    cup(k, x, 11.6, -5);
-    cup(k, x, 22, -8);
-  }
-  k.box(-54, 11.6, -8, 19, 1.2, 10, walnut);
-  for (let i = 0; i < 3; i++) k.ball(-60 + 6 * i, 13, -8, 2.8, 2, 3.7, "#e49b4a");
-  const till = cafe.counter.x;
-  k.box(till, 11.9, -9, 14, 1.8, 10, iron);
-  k.box(till, 15, -9, 3, 6, 2, steel);
-  k.box(till, 18, -9, 15, 8, 2, iron);
-  k.box(till, 18, -7.9, 13, 6, 0.3, "#9fdbd4");
-  k.box(till, 10.4, -21, 15, 1.2, 10, ash);
-  k.box(till, 11.4, -21, 12, 0.8, 7, iron);
-  for (let i = 0; i < 3; i++) k.box(till, 11.9, -23 + i * 2, 10, 0.3, 1, steel);
-  plant(k, 39, -9, 11, 0.55);
-  for (const q of cafe.queue) k.box(q.x, 1.6, q.y, 9, 0.2, 1.7, teal);
-
-  for (const { x, y: z } of cafe.tables) {
-    diningTable(k, x, z, 12);
-    k.cylinder(x, 11.4, z - 7, 1.4, 2, 4.8, teal);
-    for (const i of [-1, 0, 1]) {
-      k.beam(x, 13, z - 7, x + i * 2, 16 - i * i, z - 7, 0.4, "#668f55");
-      k.ball(x + i * 2, 16 - i * i, z - 7, 1.2, 1.2, 1.2, i ? brick : brass);
-    }
-    cup(k, x - 5, 9, z + 8);
-    k.box(x + 5, 9.2, z + 7.8, 4, 0.3, 4.6, linen);
-    k.box(x + 5, 9.5, z + 7.8, 0.7, 0.4, 4, iron);
-  }
-  for (const s of cafe.seats) chair(k, s.x, s.y, brick, s.facing);
-  for (const x of [-103, 103]) plant(k, x, 61, 1.5, 1.2);
-}
-
-function church(k) {
-  // Jewel-toned clerestory, raised altar, candles and a processional runner.
-  for (const x of [-50, -29, 29, 50]) {
-    k.box(x, 17, -54, 17, 23, 2, walnut);
-    for (const side of [-1, 1])
-      for (let j = 0; j < 3; j++)
-        k.glass(
-          x + side * 3.7,
-          10 + j * 7,
-          -52.8,
-          6.3,
-          6.3,
-          0.6,
-          ["#c35547", "#497d9f", "#e9bb58"][(j + (side > 0 ? 1 : 0)) % 3],
-        );
-    k.box(x, 17, -52, 5, 5, 1, ivory, 0, 0, Math.PI / 4);
-  }
-  for (const z of [-34, 0, 33]) {
-    k.box(-71, 17, z, 2, 23, 19, walnut);
-    for (const side of [-1, 1])
-      k.glass(-69.6, 17, z + side * 4, 1, 21, 7, side === 1 ? "#cc8459" : "#46798f");
-    k.box(-69, 15, z, 1, 1.5, 18, walnut);
-  }
-  // Split the runner around the central kneelers, leaving a clear way in.
-  k.box(0, 1.75, 9, 35, 0.4, 90, "#ad3438");
-  for (const x of [-14, 14]) k.box(x, 2, 9, 0.9, 0.2, 90, brass);
-  k.box(0, 2.3, -40, 88, 2, 29, "#ccad82");
-  k.box(0, 4, -42, 72, 2, 25, ivory);
-  k.box(0, 8, -41, 34, 6, 12, walnut);
-  k.box(0, 11.5, -41, 38, 1.6, 14, white);
-  k.box(0, 12.5, -41, 10, 0.5, 14, "#9a3032");
-  k.box(0, 9, -34, 10, 7, 0.5, "#9a3032");
-  k.box(0, 18, -52, 3, 22, 3, brass);
-  k.box(0, 22, -52, 15, 3, 3, brass);
-  for (const x of [-14, -10, 10, 14]) {
-    k.cylinder(x, 15.5, -42, 1, 1, 6, white);
-    k.ball(x, 19.5, -42, 0.9, 1.6, 0.9, "#ffae36");
-  }
-  for (const x of [-28, 28]) plant(k, x, -42, 5);
-  for (const z of [-7, 17, 41]) {
-    // Five seats per row. Keep the central kneeler low to see the altar.
-    k.box(0, 3.5, z, 9, 3, 7, walnut);
-    k.box(0, 5, z, 10, 1.5, 8, "#ca8052");
-    for (const x of [-35, 35]) {
-      const w = 38;
-      k.box(x, 5, z, w, 1.3, 10, oak);
-      k.box(x, 8, z + 5, w, 7, 1.8, walnut);
-      k.box(x, 11.6, z + 5, w + 1, 1, 2, oak);
-      for (const side of [-1, 1]) k.box(x + side * (w / 2 - 1), 5, z, 2, 7, 12, walnut);
-      k.box(x, 5.8, z, w - 4, 0.5, 7, "#a8593f");
-    }
-  }
-}
 
 function hospital(k) {
   for (const x of [-49, 0, 49]) {
@@ -622,37 +447,5 @@ function jail(k) {
     k.box(x, 6, 35, 12.5, 9, 10, "#718889");
     k.box(x, 6, 40, 11, 7, 1, steel);
     k.box(x, 8, 40.6, 4, 0.7, 0.6, iron);
-  }
-}
-
-function casino(k) {
-  const red = "#a72d46";
-  k.box(0, 16, -54, 44, 23, 2, brass);
-  k.sign(0, 16, -52.8, 42, 21, "CASINO", "#4b2335", "#f6cf80");
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      const x = side * (32 + i * 15);
-      k.box(x, 13, -47, 14, 23, 11, walnut);
-      k.box(x, 18, -41, 13, 12, 2, brass);
-      k.box(x, 18, -39.8, 11, 10, 0.5, iron);
-      k.box(x, 10, -39, 14, 4, 7, red);
-      for (let j = -1; j <= 1; j++) {
-        k.box(x + 3.4 * j, 18, -39.3, 3, 6, 0.8, white);
-        k.box(x + 3.4 * j, 18, -38.8, 1.8, 1.8, 0.5, j === 0 ? teal : red, 0, 0, Math.PI / 4);
-      }
-      k.ball(x, 25, -47, 3, 3, 3, brass);
-    }
-    const x = side * 34;
-    k.cylinder(x, 5, -4, 12, 14, 7, walnut);
-    k.cylinder(x, 8, -4, 22, 22, 2, brass, 16);
-    k.cylinder(x, 9.2, -4, 20, 20, 1, "#106448", 16);
-    for (let i = -2; i <= 2; i++) {
-      const cx = x + i * 5;
-      k.box(cx, 9.9, -4, 4.4, 0.4, 7, white);
-      k.box(cx, 10.2, -4, 2, 0.3, 2, i % 2 ? red : iron, Math.PI / 4);
-      for (let j = 0; j < 3; j++) k.cylinder(cx, 10.1 + j * 0.8, 6, 2, 2, 0.8, j % 2 ? ivory : colors[i + 2]);
-    }
-    for (const offset of [-27, 27]) chair(k, x + offset, -4, red, offset > 0 ? "west" : "east");
-    plant(k, side * 63, 42);
   }
 }

@@ -1,16 +1,15 @@
 import { reactionFor } from '../moments.js';
 import { speakerFor } from '../dialogue.js';
-import { rounded, oval, stroke } from "../paint.js";
+import { rounded, stroke } from "../paint.js";
 import { buildingBounds, toPixels } from "../layout.js";
 import { roomSize } from "../spaces.js";
 import { residentActivity } from "../activities.js";
-import { patrolBeam } from "../resident-behavior.js";
-import { shotPulse } from "../crime-art.js";
 
 export function drawOverlay(
   ctx,
   {
     buildings,
+    landmarks = [],
     state,
     screen,
     width,
@@ -32,14 +31,14 @@ export function drawOverlay(
     ctx.font = "650 12px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const w = ctx.measureText(str).width + 23;
+    const w = ctx.measureText(str).width + 18;
     x = Math.max(w / 2 + 5, Math.min(width - 5 - w / 2, x));
-    const bg = active ? "#203e3a" : "#fffbeb",
-      fg = active ? "#fffdf5" : "#243f3c";
+    const bg = active ? "#203648" : "#fff8ee",
+      fg = active ? "#fff8ee" : "#203648";
     ctx.shadowColor = "#28251a61";
     ctx.shadowBlur = 5;
     ctx.shadowOffsetY = 2;
-    rounded(ctx, x - w / 2, y - 25, w, 25, 11, bg);
+    rounded(ctx, x - w / 2, y - 25, w, 25, 6, bg);
     ctx.shadowColor = "transparent";
     ctx.beginPath();
     ctx.moveTo(x - 5, y - 1);
@@ -64,25 +63,11 @@ export function drawOverlay(
   }
   for (const { p, m, x, z, rideHeight=0 } of people) {
     const spot = screen(x, z, 1);
-    const beam = patrolBeam(p, m, state, buildings);
-    if (beam) {
-      const g = ctx.createRadialGradient(spot.x, spot.y, 0, spot.x, spot.y, scale * 100);
-      g.addColorStop(0, "#fff2b68b");
-      g.addColorStop(1, "#fff5cc00");
-      ctx.beginPath();
-      ctx.moveTo(spot.x, spot.y);
-      for (const pt of beam.points) {
-        const end = screen(pt.x, pt.y);
-        ctx.lineTo(end.x, end.y);
-      }
-      ctx.fillStyle = g;
-      ctx.fill();
-    }
     const watching = p.id === state.followId || p.id === located;
     if (watching || hoveredPerson === p.id) {
       ctx.beginPath();
       ctx.ellipse(spot.x, spot.y, 8 * scale, 4.8 * scale, 0, 0, 2 * Math.PI);
-      ctx.strokeStyle = "#fff1b4";
+      ctx.strokeStyle = "#ffb344";
       ctx.lineWidth = 2.2;
       ctx.stroke();
       const head = screen(x, z, 24 + rideHeight);
@@ -96,22 +81,6 @@ export function drawOverlay(
       const point = toPixels(state.motion[c.officerId]);
       const q = screen(point.x,point.y,25);
       tag(q.x,q.y-12,"Police! Stop!",true);
-    }
-    if (shotPulse(c) && state.motion[c.shotBy] && state.motion[c.shotTarget]) {
-      const [a, b] = [c.shotBy, c.shotTarget].map((id) => {
-        const p = toPixels(state.motion[id]);
-        return screen(p.x, p.y, 13);
-      });
-      stroke(
-        ctx,
-        [
-          [a.x, a.y],
-          [b.x, b.y],
-        ],
-        "#ffe0a3",
-        2,
-      );
-      oval(ctx, a.x, a.y, 5, 5, "#fff1a0");
     }
   }
   if (state.buildMode) {
@@ -133,6 +102,14 @@ export function drawOverlay(
     ctx.fillStyle = mode.issue ? "#e548324d" : "#b7fd8a22";
     ctx.fill();
   } else if (!state.followId) {
+    const tagged = new Set();
+    for (const site of landmarks) {
+      if (tagged.has(site.id) || site.id!==hovered && (!labels || focused)) continue;
+      const q = screen(site.x,site.z+site.d/2+6,2);
+      if (q.x < 12 || q.x > width - 12 || q.y < 40 || q.y > height - 16) continue;
+      tagged.add(site.id);
+      anchors.push({...tag(q.x,q.y,site.name,site.id===hovered),b:site});
+    }
     for (const b of buildings) {
       const hot = b.id === hovered;
       if (!hot && (!labels || focused || (b.type === "home" && scale < 1.4))) continue;

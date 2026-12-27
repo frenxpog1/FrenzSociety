@@ -86,7 +86,7 @@ test("a full town round trip preserves economy, shifts, relationships, movement 
   assert.deepEqual(restored.people[0].mealOrder, p.mealOrder);
   assert.deepEqual(restored.motion[p.id].route, state.motion[p.id].route);
   assert.equal(restored.relationships[`${p.id}|${q.id}`].friendship, 55);
-  assert.equal(rooms.length, 21);
+  assert.equal(rooms.length, buildings.length);
   assert.equal(work.length, jobs.length);
 });
 test("the previous valid save remains available as a backup", () => {
