@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#203648" />
+    <meta name="theme-color" content="#102c30" />
     <title>Frenz Society · Banwa</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="styles.css" />
@@ -120,6 +120,11 @@
               <div class="view-switches"><button id="switchView" hidden>Use 2D map</button><button id="cinematic" title="Hide controls (C)">Cinematic</button></div>
             </div>
             <div class="map-index">
+              <a id="moonrisePractice" href="Willow-Creek-Moonrise.html" target="_blank" rel="noopener">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10ZM17 3v6m-3-3h6"/></svg>
+                <span>Moonrise practice<small>Autosave off · New tab</small></span>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg>
+              </a>
               <h3>Districts</h3>
               <div class="scene-shortcuts districts" aria-label="Explore Banwa">
                 <button id="showTown">Full map</button><button id="showQuay">Quayside</button><button id="showGarden">Gardens</button>
@@ -134,9 +139,9 @@
                 <button data-visit="office-1">Office</button><button data-visit="restaurant">Café</button><button data-visit="house-1">Home</button>
                 <button data-visit="casino-1">Casino</button><button id="findBus" title="Follow the Route 01 jeepney">Jeepney</button><button data-visit="town-square">Square</button>
               </div>
-              <a id="partyScene" href="?demo=1&amp;scene=party" target="_blank" rel="noopener">
+              <a id="partyScene" href="town.html?demo=1&amp;scene=party" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10ZM17 3v6m-3-3h6"/></svg>
-                <span>Dance night<small>Open practice scene</small></span>
+                <span>Dance night<small>Banwa practice scene</small></span>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M7 5h12v12M8 5H5v14h14v-3"/></svg>
               </a>
               <a id="practiceScene" href="?demo=1" target="_blank" rel="noopener" hidden>
@@ -155,27 +160,38 @@
       <button id="returnView" title="Return to previous view" class="sign" hidden><svg viewBox="0 0 24 24"><path d="M4 10h10a6 6 0 0 1 0 12h-3M10 4l-6 6 6 6"/></svg><span id="returnLabel">Back</span></button>
       <nav class="rail sign" aria-label="Town tools">
         <button data-panel="residents">
-          <svg class="tool-art" aria-hidden="true" viewBox="0 0 32 32"><use href="#neighborsArt"/></svg>
+          <svg class="tool-art moonrise-art" aria-hidden="true" viewBox="0 0 32 32"><use href="#neighborsArt"/></svg>
           Residents
         </button>
         <button data-panel="town">
-          <svg class="tool-art" aria-hidden="true" viewBox="0 0 32 32"><use href="#plazaArt"/></svg>
+          <svg class="tool-art moonrise-art" aria-hidden="true" viewBox="0 0 32 32"><use href="#plazaArt"/></svg>
           Town
         </button>
         <button data-panel="build">
-          <svg class="tool-art" aria-hidden="true" viewBox="0 0 32 32"><use href="#hammerArt"/></svg>
+          <svg class="tool-art moonrise-art" aria-hidden="true" viewBox="0 0 32 32"><use href="#hammerArt"/></svg>
           Build
         </button>
         <button data-panel="journal">
-          <svg class="tool-art" aria-hidden="true" viewBox="0 0 32 32"><use href="#notebookArt"/></svg>
+          <svg class="tool-art moonrise-art" aria-hidden="true" viewBox="0 0 32 32"><use href="#notebookArt"/></svg>
           Journal<span id="unreadCount" hidden></span>
         </button>
         <button data-panel="scenes" aria-label="Scenes">
-          <svg class="tool-art" aria-hidden="true" viewBox="0 0 32 32">
-            <path d="M4 9h24v18H4z" fill="#ffebc5"/>
-            <path d="m4 14 7-7h5l-7 7h5l7-7h5l-7 7h5l4-4v4H4z" fill="#72bab1"/>
-            <path d="M4 8V5h24v9H4zM13 17l8 4-8 4z" fill="#e98461"/>
-            <path d="m8 6 5 7m3-7 5 7m2-7 4 6"/>
+          <svg class="tool-art" aria-hidden="true" viewBox="0 0 40 40">
+            <defs>
+              <linearGradient id="slate" x2=".6" y2="1">
+                <stop stop-color="#819c97"/><stop offset=".55" stop-color="#34535b"/><stop offset="1" stop-color="#172833"/>
+              </linearGradient>
+            </defs>
+            <g transform="rotate(8 20 20)" stroke="#402616" stroke-width="1">
+              <rect x="4" y="14" width="32" height="23" rx="2" fill="#bb8245"/>
+              <rect x="5" y="14" width="30" height="21" rx="1" fill="url(#slate)" stroke="#ffe1a5"/>
+              <path fill="#ffda8c" d="M16 20l10 5-10 6z"/>
+              <g fill="#823a24" stroke="#efc185">
+                <path d="M4 12h32v5H4zM4 7l29-10 2 5L5 12z"/>
+              </g>
+              <path fill="#ffedbe" stroke="none" d="M9 12h5l-4 5H5zm10 0h5l-4 5h-5zm10 0h5l-4 5h-5zM8 6l5-2 5 4-5 1zm10-4 5-1 5 3-5 2z"/>
+              <circle cx="6" cy="13" r="3" fill="#ffd085"/><circle cx="6" cy="13" r="1" fill="#83421f"/>
+            </g>
           </svg>
           Scenes
         </button>
@@ -259,7 +275,7 @@
       <aside id="drawer" class="drawer sign" hidden aria-labelledby="drawerTitle">
         <div class="drawer-heading">
           <button id="backResidents" aria-label="All residents" hidden>‹</button>
-          <svg class="drawer-mark" aria-hidden="true" viewBox="0 0 64 64"><use href="#banwaMark"/></svg>
+          <svg class="drawer-mark moonrise-art" aria-hidden="true" viewBox="0 0 64 64"><use href="#banwaMark"/></svg>
           <h2 id="drawerTitle">Residents</h2>
           <button id="closeDrawer" aria-label="Close panel">×</button>
         </div>
@@ -316,7 +332,7 @@
               <canvas aria-hidden="true"></canvas><span><strong>Back home</strong><small>Step inside Ari and Bea’s house.</small></span>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg>
             </a>
-            <a href="?demo=1&amp;scene=party" target="_blank" rel="noopener" data-cast="11">
+            <a href="town.html?demo=1&amp;scene=party" target="_blank" rel="noopener" data-cast="11">
               <canvas aria-hidden="true"></canvas><span><strong>Dance night</strong><small>Meet the crowd on the Moonrise terrace.</small></span>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg>
             </a>

@@ -10,27 +10,38 @@ function dial(canvas) {
   const size = canvas.width;
   ctx.setTransform(size / 100, 0, 0, size / 100, size / 2, size / 2);
   ctx.clearRect(-50, -50, 100, 100);
-  oval(ctx, 0, 0, 49, 49, ink);
+  // Concentric brass bezel, shared by the clock and rotating pocket map.
+  for (const [radius,color] of [[50,"#392318"],[49,"#efd39a"],[47.5,"#85552d"],[46,"#ffdf9a"],[44,"#192724"]])
+    oval(ctx,0,0,radius,radius,color);
   return ctx;
 }
 
 export function drawClock(canvas, time) {
   const ctx = dial(canvas);
-  oval(ctx, 0, 0, 44, 44, "#ffdf9a");
+  oval(ctx, 0, 0, 42, 42, "#f8e5bf");
   ctx.save();
-  for (let i = 0; i < 12; i++) {
-    const quarter = i % 3 === 0;
-    stroke(ctx, [[0,-37],[0,quarter ? -30 : -35]], ink, quarter ? 4 : 3);
-    ctx.rotate(tau / 12);
+  for (let i = 0; i < 60; i++) {
+    const hour = i % 5 === 0;
+    stroke(ctx, [[0,-40],[0,hour ? -36 : -38]], "#66401e", hour ? 2 : 1);
+    ctx.rotate(tau / 60);
   }
   ctx.restore();
-  for (const [angle,length,width,color] of [[time.shortHand,19,7,ink],[time.longHand,30,5,orange]]) {
+  ctx.fillStyle = "#321e12";
+  ctx.font = "bold 14px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (let hour = 1; hour <= 12; hour++) {
+    const angle = hour * tau / 12;
+    ctx.fillText(hour, 28*Math.sin(angle), -28*Math.cos(angle));
+  }
+  for (const [angle,length,width,color] of [[time.shortHand,18,5,ink],[time.longHand,32,3,orange]]) {
     ctx.save();
     ctx.rotate(angle);
     stroke(ctx, [[0,3],[0,-length]], color, width);
     ctx.restore();
   }
-  oval(ctx, 0, 0, 5, 5, ink);
+  oval(ctx, 0, 0, 4, 4, ink);
+  oval(ctx, 0, 0, 2, 2, "#edbc71");
 }
 
 // The top edge of the inverse-projected viewport gives the direction of
@@ -52,7 +63,7 @@ export function drawCompass(canvas, plan, {x, y, angle, span}, tracked) {
   ctx.rotate(angle);
 
   ctx.beginPath();
-  ctx.arc(0,0,45.5,0,tau);
+  ctx.arc(0,0,42,0,tau);
   ctx.clip();
   ctx.fillStyle = "#b6b785";
   ctx.fillRect(-46,-46,92,92);
@@ -65,7 +76,7 @@ export function drawCompass(canvas, plan, {x, y, angle, span}, tracked) {
   oval(ctx,cx,cy,9,9,paper);
   oval(ctx,cx,cy,6,6,orange);
   ctx.restore();
-  const nx = 36 * Math.sin(angle), ny = -36 * Math.cos(angle);
+  const nx = 33 * Math.sin(angle), ny = -33 * Math.cos(angle);
   oval(ctx,nx,ny,12,12,ink);
   ctx.fillStyle = paper;
   ctx.font = "800 16px system-ui";

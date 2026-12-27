@@ -45,9 +45,9 @@ In a regular town, select an available adult under **Residents** and choose **Go
 
 ### Start the game
 
-[Play Moonrise](https://frenzsociety.vercel.app/) or double-click **Play Willow Creek.command** on macOS. The terrace opens at 20:00 in a practice town. Select a dancer and choose **Change move**. Reloading restarts the party and leaves your saved town untouched.
+[Open Banwa](https://frenzsociety.vercel.app/) to resume your town. For the original dance terrace choose **Map → Moonrise practice**, [open Moonrise directly](https://frenzsociety.vercel.app/Willow-Creek-Moonrise.html) or double-click **Play Willow Creek.command** on macOS. The terrace opens at 20:00 in a practice town. Select a dancer and choose **Change move**. Reloading restarts the party and leaves your saved town untouched.
 
-To continue your game, choose **Open my town** or [open Willow Creek](https://frenzsociety.vercel.app/town.html) directly. A [2D view](https://frenzsociety.vercel.app/town.html?view=2d) is available too.
+To continue your game, return to the original tab. From a standalone visit choose **Open my town** or [open Banwa](https://frenzsociety.vercel.app/town.html) directly. A [2D view](https://frenzsociety.vercel.app/town.html?view=2d) is available too.
 
 Saves are kept in the browser on the site where you played. To move a town from a local preview, choose **Settings → Download save** in the old game, then **Settings → Load save** on the live site.
 
@@ -128,7 +128,7 @@ npm test       # Run the regression suite
 npm run build  # Prepare the static game in dist/
 ```
 
-Serve `dist/` on a static host for the production build. The homepage and `/Willow-Creek-Moonrise.html` open Moonrise practice. The full town and its practice scenes use `/town.html`. The build follows the game's module imports and includes the [Three.js license](src/vendor/THREE-LICENSE.txt).
+Serve `dist/` on a static host for the production build. The homepage and `/town.html` serve identical Banwa pages and share saves on the same origin. Use `?demo=1` for a temporary town. The standalone Moonrise practice lives at `/Willow-Creek-Moonrise.html`. Vercel and the local server keep the old `/?demo=1&scene=party` link there, while `/town.html?demo=1&scene=party` opens Banwa’s Dance night. Run `npm run dev -- --dist` to preview the build and its redirect locally. The build follows the game's module imports and includes the [Three.js license](src/vendor/THREE-LICENSE.txt).
 
 The checks cover the simulation, 3D geometry, cutaway visibility, camera alignment, construction and save restoration. See [Rendering and design notes](RENDERING.md) for research and technical decisions.
 
