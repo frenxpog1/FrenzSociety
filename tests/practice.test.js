@@ -95,3 +95,50 @@ test('return restores an existing marker, while reset and 3D use ordinary select
   scene.back();
   assert.equal(scene.marker(), 'Faye');
 });
+
+// Exercise the hosted activation and tracking code up to the first paint.
+// A moved venue catches assumptions about the original Moonrise map.
+function boothCamera(width, seat, {height=844, scale=8*width/2300, center=236,
+    threeD=false, settled=true, pose='lounge', missing=false}={}) {
+  const person = {id:'guest', alive:true, locationId:'moonrise'};
+  const motion = {pose, x:(center + seat)*100/2300, y:80};
+  const state = {people:[person], motion:{guest:motion}};
+  const camera = {};
+  const noop = () => {};
+  const context = {
+    se:state, Le:camera, He:width, ze:height, Ne:scale, Rt:2300, Tt:1600,
+    $e:threeD, nn:'moonrise', fi:()=>settled, Ga:()=>missing ? null : {x:center*100/2300},
+    En:list=>list[0], fe:(x,min,max)=>Math.min(max, Math.max(min,x)),
+    document:{querySelector:()=>({hidden:true, setAttribute:noop})},
+    rp:noop, No:noop, qa:noop, Si:noop, On:()=>1,
+    ro:x=>{camera.x=-x*scale;}, Q0:x=>({x,y:0}), matchMedia:()=>({matches:true})
+  };
+  const initial = hosted.slice(hosted.indexOf('function boothFollowX('), hosted.indexOf('function qn('));
+  const track = hosted.slice(hosted.indexOf('let r=i,s=se.motion[se.followId]'), hosted.indexOf('}if(Se.setTransform', hosted.indexOf('function B5(')));
+  const frame = runInNewContext(initial + '\nah("guest"); (i)=>{' + track + '}', context);
+  const before = camera.x;
+  camera.x = 0;
+  frame(person);
+  assert.ok(Math.abs(camera.x - before) < 1e-6, 'tracking must retain the initial target');
+  return center*scale + camera.x;
+}
+
+test('Follow keeps both painted booth edges clear at phone widths without centering the entire room', () => {
+  for (const width of [320,360,390]) {
+    const scale = 8*width/2300;
+    for (const seat of [-64,-51,51,64]) {
+      const shift = boothCamera(width,seat,{center:730});
+      const margin = width/2 - Math.abs(shift) - 86.65*scale;
+      assert.ok(margin >= 12 && margin < 13);
+      assert.ok(shift*seat < 0);
+    }
+  }
+});
+
+test('Follow preserves ordinary targets for close-ups, departures and other views', () => {
+  for (const options of [{scale:3},{settled:false},{pose:'dance'},{threeD:true},{missing:true}]) {
+    const shift = boothCamera(390,-64,options);
+    assert.ok(Math.abs(shift - 64*(options.scale ?? 8*390/2300)) < 1e-6);
+  }
+  assert.ok(Math.abs(boothCamera(1280,-64,{height:720,scale:2.4}) - 153.6) < 1e-6);
+});
