@@ -107,7 +107,7 @@ export function hostedPractice(scene) {
     'liveJournal.exchange(t,J,I,te.firstElementChild);');
   replaceOnce('function de(J){let pe=u.update();', 'function de(J){liveJournal.update(t);let pe=u.update();');
   installWatch(replaceOnce);
-  installBoothDialogue(replaceOnce);
+  installBoothDialogue(replaceOnce, scene);
 
   // Change only the far arm. The near wrist still anchors the sip and glass.
   const resident = 'function Fh(t,e,n,i,o={}){';
@@ -161,7 +161,16 @@ export function hostedPractice(scene) {
     }
     ` + follow);
   replaceOnce('i&&(ro(i.x*Rt/100,i.y*Tt/100),Si())',
-    'i&&(ro(boothFollowX(i,En(se.people,t)),i.y*Tt/100),Si())');
+    `if(i){
+      const person=En(se.people,t);
+      // Start on the same vertical target as phone tracking. Otherwise
+      // the first frames ease through the room reserved for speech.
+      const lift=!$e && !se.cinematic && He<=540 && i.pose==="lounge" &&
+        person?.locationId===nn && fi(se,person) ? Math.min(65,ze*.1) : 0;
+      ro(boothFollowX(i,person),i.y*Tt/100);
+      Le.y-=lift;
+      Si()
+    }`);
   replaceOnce('let a=Q0(s.x*Rt/100,s.y*Tt/100,10),l=document.querySelector("#drawer")',
     'let a=Q0(boothFollowX(s,r),s.y*Tt/100,10),l=document.querySelector("#drawer")');
 
