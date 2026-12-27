@@ -1,3 +1,4 @@
+import { createWatch } from './watch.js';
 import { journal } from './journal.js';
 import { incidentUI } from "./incident-ui.js";
 import { highlights } from "./ledger.js";
@@ -34,6 +35,7 @@ export function initStories(state, selectPerson, notify) {
   const find = id => state.people.find(p=>p.id===id);
   const driver = () => state.people.find(p=>p.alive && p.job?.title==='Bus Driver');
   const byId = id => state.moments.find(m=>m.id===id);
+  const watch = createWatch(find, el('pulsePortrait'), drawPortrait);
   const incidents = incidentUI(state,selectPerson);
   let lastLog, last, current, until, hiddenAt, priority = 0, lastCheck = -Infinity;
   let dirty = true, inJournal = false, riderKey = '';
@@ -104,7 +106,7 @@ export function initStories(state, selectPerson, notify) {
     const m = current;
     if (!m) return;
     read(m);
-    if (live(m)) selectPerson(m.personId);
+    if (live(m)) selectPerson(watch.target(m));
     else showStory(m);
   });
   function followBus() {
@@ -178,11 +180,6 @@ export function initStories(state, selectPerson, notify) {
     current = m;
     priority = importance(m);
     until = now + (priority >= 3 ? 12500 : 8500);
-    const p = find(m.personId);
-    const portrait = el('pulsePortrait');
-    pulse.dataset.speaker='';
-    portrait.hidden = !p;
-    if (p) drawPortrait(portrait,p,m.mood);
     popup.dataset.kind = m.kind;
     popup.dataset.urgent = String(!!m.urgent);
     set(el('pulseKind'), labels[m.kind]+(m.mood ? ' · '+feelings[m.mood] : ''));
@@ -238,11 +235,7 @@ export function initStories(state, selectPerson, notify) {
       set(el('pulseTitle'),speaking ? m.title.replace(/ chatted$/, ' are talking').replace(/ argued$/,' are arguing') : m.title);
       set(el('pulseLine'),line ? line.speaker+'  “'+line.text+'”' : m.line ? '“'+m.line+'”' : m.detail);
       set(el('pulseAction'),active ? 'Watch' : 'Read');
-      if (line && pulse.dataset.speaker!==line.speaker) {
-        pulse.dataset.speaker=line.speaker;
-        const person=find(speaking.speaking ? m.personId : m.otherId);
-        if (person) drawPortrait(el('pulsePortrait'),person,m.mood);
-      }
+      watch.render(m, line && speaking);
     }
     const journal = !drawer.hidden && drawer.dataset.open==='journal';
     if (dirty || journal !== inJournal) {
