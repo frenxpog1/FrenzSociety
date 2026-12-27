@@ -30,21 +30,41 @@ export function boothSlot(center, speakerX, scale, w, h, width, height, sheet, c
 // close zoom, during travel, in the Journal or when another reaction takes over.
 export function installBoothDialogue(replaceOnce, scene) {
   // Use the existing split-screen layout for short portrait booths too.
-  // Keep the regular card for walkers, dancers, 3D and roomy screens.
+  // Keep the regular card for walkers, 3D and roomy screens.
   const shortHeight = 740;
   const compact = '@media(max-width:540px) and (max-height:570px) {';
   const end = '  .game-shell:has(#followCard:not([hidden])) #townNotice {display:none}';
   const rules = scene.split(compact)[1]?.split(end)[0];
   if (!rules || !rules.includes('#walkPace') || rules.includes('</style>'))
     throw new Error('Missing compact Moonrise Follow styles');
+  // Keep the pace toggle and the move button in one touch-height row.
+  replaceOnce('>Walking pace · 0.3×</button>',
+    ' aria-label="Walking pace · 0.3×"><span><span class="paceLabel">Walking pace · </span>0.3×</span></button>');
   replaceOnce(compact, `@media(max-width:540px) and (max-height:${shortHeight}px) {
     #followCard.booth {${rules.replaceAll('#followCard ', '& ').replace('#followCard.sign', '&.sign')}
     }
+    #followCard.booth.sign {padding-block:1px}
+    #followCard.booth :is(#followAction,#followFeeling) {line-height:1.2}
+    #followCard.booth:has(#changeMove:not([hidden])) {
+      & #followAction {grid-column:1/-1}
+      & #walkPace {container:pace / inline-size}
+      & #changeMove {min-height:44px}
+    }
+    @container pace (width < 13em) {
+      .paceLabel {display:none}
+    }
   }
   ` + compact);
+  // The frame loop normally refreshes Follow after painting. Reuse its
+  // renderer on selection so the first pan measures the incoming resident.
+  const card = scene.match(/let n=document\.querySelector\("#followCard"\);[^]*?(?=gc\.refreshStories\?\.\(t\);)/);
+  if (!card) throw new Error('Expected the Moonrise Follow renderer');
+  replaceOnce(card[0], 'refreshFollowCard();');
+  replaceOnce('function ww(t,e){', `function refreshFollowCard(){${card[0]}}
+    function ww(t,e){`);
   const cardUpdate = 'if(n.hidden=!u,u){let f=u.locationId===nn';
   replaceOnce(cardUpdate, `n.classList.toggle("booth", !!u && !$e && u.locationId===nn &&
-    se.motion[u.id]?.pose==="lounge" && fi(se,u));
+    (se.motion[u.id]?.pose==="lounge" || se.motion[u.id]?.pose==="dance") && fi(se,u));
     ` + cardUpdate);
 
   const renderer = 'function mv(t,e,n,i,o,r,s,a){';

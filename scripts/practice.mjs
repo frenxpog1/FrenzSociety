@@ -168,20 +168,40 @@ export function hostedPractice(scene) {
       const center = club.x * Rt / 100;
       return fe(x, center - spare / Ne, center + spare / Ne);
     }
+    function boothLift(motion, person, fallback) {
+      if ($e || se.cinematic || He > 540 || person?.locationId !== nn ||
+          (motion.pose !== "lounge" && motion.pose !== "dance") || !fi(se,person)) return fallback;
+      const lift = Math.min(65,ze*.1);
+      if (se.activeChat?.placeId !== nn || Ne > 1.45 || !document.querySelector("#drawer").hidden)
+        return lift;
+      const club = Ga(nn);
+      const card = document.querySelector("#followCard");
+      if (!club || card.hidden) return lift;
+      // Reserve the same two lines and margins as boothSlot, including
+      // the rounding of the brass edge. Leave the DJ below the top row.
+      const y = ze/2 + (club.y-motion.y)*Tt/100*Ne;
+      const low = 112 + 84*Ne;
+      const high = Math.floor(card.getBoundingClientRect().top - 6 - 63 - 11) - 62.65*Ne - .01;
+      return high >= low ? y - fe(y-lift, low, high) : lift;
+    }
     ` + follow);
   replaceOnce('i&&(ro(i.x*Rt/100,i.y*Tt/100),Si())',
     `if(i){
       const person=En(se.people,t);
       // Start on the same vertical target as phone tracking. Otherwise
       // the first frames ease through the room reserved for speech.
-      const lift=!$e && !se.cinematic && He<=540 && i.pose==="lounge" &&
-        person?.locationId===nn && fi(se,person) ? Math.min(65,ze*.1) : 0;
+      if (!$e && He<=540 && person?.locationId===nn && se.activeChat?.placeId===nn)
+        refreshFollowCard();
+      const lift=boothLift(i,person,0);
       ro(boothFollowX(i,person),i.y*Tt/100);
       Le.y-=lift;
       Si()
     }`);
   replaceOnce('let a=Q0(s.x*Rt/100,s.y*Tt/100,10),l=document.querySelector("#drawer")',
     'let a=Q0(boothFollowX(s,r),s.y*Tt/100,10),l=document.querySelector("#drawer")');
+
+  replaceOnce('!se.cinematic&&c?Math.min(65,ze*.1):0',
+    '!se.cinematic&&c?boothLift(s,r,Math.min(65,ze*.1)):0');
 
   const resize = 'function qa(t=!1){if(!tt)return;';
   replaceOnce(resize, resize + 'clubFrame.resize();');
