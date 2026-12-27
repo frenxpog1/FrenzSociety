@@ -1,0 +1,64 @@
+// Embedded in Moonrise. Work in CSS pixels, using the same projected venue
+// as the dance floor. Reserve two lines even on a short opening question.
+export function boothSlot(center, speakerX, scale, w, h, width, height, sheet, cardTop) {
+  const left = speakerX < center.x;
+  const space = Math.max(63, height);
+  if (sheet) {
+    // Aim at the table, not the changing speaker. The brass floor ends at
+    // +62.65 and the circular DJ light reaches -84 in venue coordinates.
+    const table = center.x + (left ? -58 : 58) * scale;
+    const x = Math.max(8, Math.min(w - width - 8, Math.round(table - width / 2)));
+    const below = Math.ceil(center.y + 62.65 * scale) + 11;
+    const above = Math.floor(center.y - 84 * scale) - 10 - space;
+    if (width > w - 16) return;
+    for (const y of [below, above]) {
+      if (y >= 128 && y + space <= cardTop - 6) return {x, y, side:0};
+    }
+  } else {
+    // Align the tail with the outside edge of the booth at shoulder height.
+    const offset = Math.ceil(86.65 * scale) + 14;
+    const x = Math.round(center.x) + (left ? -offset - width : offset);
+    const y = Math.round(center.y - space / 2);
+    const floor = x + width > w - 392 ? h - 210 : h - 98;
+    if (x >= 8 && x + width <= w - 8 && y >= 160 && y + space <= floor)
+      return {x, y, side:left ? 1 : -1};
+  }
+}
+
+// Patch only the hosted flat renderer. All positions pass through its existing
+// collision check and shared paint/tap rectangle. Keep ordinary bubbles on
+// close zoom, during travel, in the Journal or when another reaction takes over.
+export function installBoothDialogue(replaceOnce) {
+  const renderer = 'function mv(t,e,n,i,o,r,s,a){';
+  replaceOnce(renderer, `const boothSlot = (${boothSlot});
+    function boothDialogue(state, person, point, project, scale, w, h, width, height, sheet) {
+      if (state.activeChat?.placeId !== nn || person.locationId !== nn ||
+          state.motion[person.id]?.pose !== "lounge" || !fi(state, person) ||
+          !document.getElementById("drawer").hidden) return;
+      const club = Ga(nn);
+      if (!club) return;
+      const center = project(club.x * Rt / 100, club.y * Tt / 100);
+      let top = h - 154;
+      if (sheet) {
+        const card = document.getElementById(state.followId ? "followCard" : "storyPopup");
+        if (!card.hidden) top = card.getBoundingClientRect().top;
+        // Watch moves the camera one frame before showing the card.
+        // Match the short split-screen rule until the real bounds exist.
+        else if (state.followId) top = h - (w <= 540 && h <= 570 ? 200 : 252);
+      }
+      return boothSlot(center, point.x, scale, w, h, width, height, sheet, top);
+    }
+    ` + renderer);
+  const adjust = 'B<R&&(p||m)&&!x&&(B=Math.round(u.y+(a?36:24)*s+14))';
+  const guard = 'if(' + adjust + ',B<R||B+U>D||l.some(';
+  replaceOnce(guard, `${adjust};
+    const slot = a && m?.speaking && !g && !x &&
+      boothDialogue(e,h,u,i,s,o,r,w+S+11,U,A);
+    if (slot) { V=slot.x; B=slot.y; G=w+S+11; }
+    if ((!slot && (B<R || B+U>D)) || l.some(`);
+  const tail = 't.moveTo(Z-6,he),t.lineTo(Z+6,he),t.lineTo(Z,he+(B<u.y?7:-7))';
+  replaceOnce(tail, `slot?.side ? (
+      Z=slot.side>0?V+G:V, he=B+fe(u.y+20*s-B,12,U-12),
+      t.moveTo(Z,he-6), t.lineTo(Z,he+6), t.lineTo(Z+slot.side*8,he)
+    ) : (${tail})`);
+}
